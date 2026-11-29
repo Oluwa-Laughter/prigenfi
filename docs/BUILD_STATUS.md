@@ -333,3 +333,14 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - `pnpm test:browser` against a freshly redeployed Anvil vault: first run without `LOCAL_INTEGRATION=1` gave 10 passed / **1 skipped** (the actual local vault wallet test is gated on that variable). Rerun on a new Anvil + redeploy with `LOCAL_INTEGRATION=1` (as in CI): **11/11 passed**, 0 skipped.
 - `python3 scripts/security-scan.py`: passed. All five targets were within the existing triage (AgentVault 2, VaultFactory 2, MockUSD 0, PrigenAccountPrototype 1, SessionCallExecutor 3 findings).
 - **Not run in this session:** Postgres-backed `pnpm test:agent-accounts` / `pnpm test:profile-mcp` (prompt 2), any Sepolia read-only verification (prompt 3), `pnpm verify:swap:source`. No public-chain transaction, signature, module install, deployment or migration of a non-disposable database was performed.
+
+## November 29, 2026 — local operator machine: Postgres wallet sign-in backend (prompt 2)
+
+- Disposable `postgres:16-alpine` (16.15) container `prigenfi-pg`, published on **127.0.0.1:5432 only**, local-only credentials. `apps/web/.env.local` (git-ignored, mode 600) was created per `LOCAL_OPERATOR_RUNBOOK.md` §3 for chain 31337. `PRIGENFI_AUTH_PROOF_KEY` was generated with `openssl rand -hex 32` directly into the file and never printed.
+- `pnpm env:check --file apps/web/.env.local`: all account-service and hosted-MCP entries OK. 4 expected warnings (Sepolia browser RPC default, two venue-quorum RPCs, Sepolia assessment RPC), all out of scope for local runs. "No invalid or dangerous configuration found."
+- `pnpm db:agents:migrate` against the disposable DB: passed; six `prigenfi_*` tables present. It emitted one idempotent "column already exists, skipping" NOTICE.
+- `pnpm build` passed. Production `next start` on 127.0.0.1:3000 with Anvil running and, for this run only, CI's overrides (`PRIGENFI_APP_ORIGIN=http://127.0.0.1:3000`, `AGENT_AUTH_TEST_URL=http://127.0.0.1:3000`, `PRIGENFI_MCP_HTTP_ENABLED=true`, `PRIGENFI_PUBLIC_MCP_ENABLED=true`). `.env.local` keeps `http://localhost:3000` and hosted MCP off for normal use. The test scripts send `Origin: AGENT_AUTH_TEST_URL`, so the origin must match the test URL.
+- `pnpm test:agent-accounts`: **PASS** (Anvil EOA and rotated ERC-1271 signer, encrypted proof at rest, session/MCP revalidation and key revocation, nonce replay, owner isolation, caps, logout, strict origins).
+- `pnpm test:profile-mcp`: **PASS** (Streamable HTTP MCP handshake, wallet research profile, forbidden networks/markets, cross-origin denial, token rotation/revocation, no trading tools).
+- Test server stopped afterwards; the container was left running. Server log contained no key-like values.
+- No public-chain activity, signature, module install, or migration of any non-disposable database.
