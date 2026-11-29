@@ -317,3 +317,19 @@ Audit baseline: `main` = `b7ab030`, GitHub run `43455300868` green; no open pull
 - Added `docs/LOCAL_OPERATOR_RUNBOOK.md` (owner-only actions, config locations, local and Sepolia steps, blockers) and `docs/CLAUDE_CLI_PROMPTS.md` (eight guarded prompts for local Claude Code sessions).
 - **Failure found and fixed during verification:** running the full `LOCAL_INTEGRATION=1` suite, the new chain-mutating tests (EntryPoint impersonation, `setNextBlockTimestamp`) interfered with the shared Anvil used by the vault/MCP tests (`No Signer available`, a failed MCP proposal, a nonce check). Each passed alone. `tests/helpers/ephemeral-anvil.ts` now gives each of those three tests a private throwaway Anvil on a free loopback port; the full suite then passed **167/167 three consecutive times** on fresh chains.
 - Verification run here: Foundry 52/52; `LOCAL_INTEGRATION=1 pnpm test` 167/167 in 25 files (×3); `pnpm agent:connect --check` (10 tools); typecheck, lint, format:check and `pnpm build` passed. **Skipped locally:** `pnpm test:browser` and Postgres `test:agent-accounts`/`test:profile-mcp` (no UI or auth code changed; CI runs them). No contract changed, so Slither was not rerun.
+
+## November 29, 2026 — local operator machine: setup and full verification of `f5b9cfe`
+
+First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.md`). No code changed. Before fast-forwarding to `f5b9cfe`, the checkout held an older, uncommitted read-only ERC-7579 prototype (`packages/shared/src/modular-account-audit.ts`, `scripts/audit-modular-account.ts`, two manifest entries and an earlier handover `CLAUDE.md`). `erc7579-assessment.ts` / `pnpm assess:account` supersede it. It was preserved in a git stash and an out-of-repo backup rather than merged or deleted.
+
+- Toolchain: Node **22.22.0** (matches `.node-version`; selected via nvm because a system Node 26.8.1 is first on `PATH`), pnpm 10.34.6, Foundry/Anvil v1.8.1 (`982849d`), Playwright 1.65.0 Chromium, Slither 0.11.6 (`.venv`).
+- `pnpm install --frozen-lockfile` passed. Its only error was pnpm's self-update registry check, which has no effect on the install.
+- `pnpm contracts:build` passed; `git status` showed **no changes** to `packages/shared/src/generated` or anywhere else. Forge lint notes only.
+- Fresh `anvil --silent` + `pnpm local:deploy` passed (chain 31337, disposable unlocked accounts only).
+- `pnpm typecheck` 6/6 workspaces; `pnpm lint` (Biome, 148 files) and `pnpm format:check` passed.
+- `pnpm test:contracts`: **52/52** in 6 suites, 0 skipped. `forge fmt --root contracts --check` clean.
+- `LOCAL_INTEGRATION=1 pnpm test`: **167/167** in 25 files, 0 skipped.
+- `pnpm build`: production Next.js build passed (23 static pages generated).
+- `pnpm test:browser` against a freshly redeployed Anvil vault: first run without `LOCAL_INTEGRATION=1` gave 10 passed / **1 skipped** (the actual local vault wallet test is gated on that variable). Rerun on a new Anvil + redeploy with `LOCAL_INTEGRATION=1` (as in CI): **11/11 passed**, 0 skipped.
+- `python3 scripts/security-scan.py`: passed. All five targets were within the existing triage (AgentVault 2, VaultFactory 2, MockUSD 0, PrigenAccountPrototype 1, SessionCallExecutor 3 findings).
+- **Not run in this session:** Postgres-backed `pnpm test:agent-accounts` / `pnpm test:profile-mcp` (prompt 2), any Sepolia read-only verification (prompt 3), `pnpm verify:swap:source`. No public-chain transaction, signature, module install, deployment or migration of a non-disposable database was performed.
