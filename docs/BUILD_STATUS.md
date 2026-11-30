@@ -344,3 +344,9 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - `pnpm test:profile-mcp`: **PASS** (Streamable HTTP MCP handshake, wallet research profile, forbidden networks/markets, cross-origin denial, token rotation/revocation, no trading tools).
 - Test server stopped afterwards; the container was left running. Server log contained no key-like values.
 - No public-chain activity, signature, module install, or migration of any non-disposable database.
+
+## November 30, 2026 — Vercel services configuration (not deployed)
+
+- Added root `vercel.json` (services mode). `web` = `apps/web` (Next.js) on the catch-all, so all Next.js `/api/*` routes (auth, MCP, agents, watchlist, markets, workspace) stay on the web service. `api` = `services/api` (Fastify, public metadata) at `/metadata/*` with a service `request.path` transform stripping the prefix. The auto-suggested `/api/(.*) → api` rewrite was rejected because it would have sent all 14 Next.js API routes to Fastify. No bindings: no service calls another (only `tests/api.test.ts` imports the API, in-process). No application code changed. The owner confirmed the service names, public paths and the absence of bindings.
+- Checked: JSON validity and Prettier. Vercel behaviour taken from current Vercel docs (services routing, `request.path` transforms, Fastify `src/index.ts` entrypoint detection).
+- **Not verified:** `vercel dev` / `vercel build` / preview deployment (project not linked), workspace TypeScript package resolution (`@prigenfi/shared` source exports) inside the services build. No Vercel project, environment variable, domain or deployment was created.

@@ -119,7 +119,7 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:contracts && LOCAL
 
 ## 5. Hosted preview (owner decision)
 
-The Next.js app in `apps/web` can be hosted on any Node host (for example Vercel with root directory `apps/web` in this pnpm workspace). Requirements:
+The Next.js app in `apps/web` can be hosted on any Node host. For Vercel, the committed root `vercel.json` uses services mode: keep the project's root directory at the **repository root** (not `apps/web`). Service `web` (`apps/web`) serves every path including the app's own `/api/*` routes. Service `api` (`services/api`, public metadata only) is exposed at `/metadata/*`, with the prefix stripped (`/metadata/health`, `/metadata/ready`, `/metadata/v1/assets`). No service calls another, so there are no bindings. The config is not yet verified by `vercel dev` or a preview build. Requirements:
 
 - A managed Postgres with TLS; run migrations from your machine against it after a backup.
 - Server-only `PRIGENFI_*` values set in the host's environment settings; `PRIGENFI_APP_ORIGIN` equal to the exact deployed origin; `PRIGENFI_AUTH_CHAIN_ID=11155111`.
