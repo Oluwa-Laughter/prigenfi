@@ -55,11 +55,15 @@ ERC-7579 executor module. Per account (keyed by `msg.sender`, so only an owner-a
 
 Parity is enforced three ways: `tests/session-permission.test.ts` parses the Solidity source for the selector list and limits; `tests/session-permission-local.test.ts` sends 90 seeded grants (≈⅓ valid, ≈½ single-dimension invalid, rest random) to the deployed executor at exact block timestamps and requires identical accept/reject verdicts **and** identical first revert reasons; a deliberate mutation (call limit 100→99) was confirmed to fail both tests. Two checks need chain state and are always reported as remaining: target has code, executor installed.
 
+## Crypto-agile owner signers (2026-12-05)
+
+`PrigenAgileAccountPrototype` (v0.2, Anvil-only, unaudited) replaces the single ECDSA owner with an OpenZeppelin `MultiSignerERC7913` threshold set plus `ERC7739` nested ERC-1271 signatures. It adds key rotation (`rotateSigner`), threshold recovery and signature-scheme migration without a new account address, rejects unsafe signers and caps the set at 16. The v0.1 prototype is kept unchanged for existing tests and is superseded for new work. Details, tests and limits: `docs/POST_QUANTUM_READINESS.md`.
+
 ## Next steps in Milestone 2
 
 1. Review the OZ 5.6.0→5.6.1 diff for account files; seek an independent review of this composition and module before any Sepolia deployment.
 2. Real ERC-4337 flow on Anvil: deploy EntryPoint v0.8 from a verified artifact, build and sign UserOperations, and replace EntryPoint impersonation in tests.
-3. Owner recovery/rotation design (e.g. a reviewed multi-signer or guardian module) and a factory with deterministic addresses.
+3. ~~Owner recovery/rotation~~ prototyped in v0.2 (threshold ERC-7913 signers, `rotateSigner`); remaining: time-delayed guardian recovery and a factory with deterministic addresses.
 4. A hook enforcing account-wide invariants (e.g. deny forbidden selectors for every executor, not only this one).
 5. Connect to the Milestone 3 venue: session target and selector restricted to a verified confidential venue, plus an encrypted budget.
 6. Backend: persist owner-approved session grants as audit records (never as authority), and show them on `/agents` only after on-chain confirmation.

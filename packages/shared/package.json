@@ -14,7 +14,8 @@
     "./market-integrity": "./src/market-integrity.ts",
     "./agent-research-scope": "./src/agent-research-scope.ts",
     "./erc7579-assessment": "./src/erc7579-assessment.ts",
-    "./session-permission": "./src/session-permission.ts"
+    "./session-permission": "./src/session-permission.ts",
+    "./crypto-inventory": "./src/crypto-inventory.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

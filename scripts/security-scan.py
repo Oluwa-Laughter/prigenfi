@@ -13,6 +13,7 @@ TARGETS = {
     'MockUSD': 'contracts/src/MockUSD.sol',
     'PrigenAccountPrototype': 'contracts/src/accounts/PrigenAccountPrototype.sol',
     'SessionCallExecutor': 'contracts/src/accounts/SessionCallExecutor.sol',
+    'PrigenAgileAccountPrototype': 'contracts/src/accounts/PrigenAgileAccountPrototype.sol',
 }
 TIMESTAMP_TRIAGED = {'contracts/src/AgentVault.sol', 'contracts/src/accounts/SessionCallExecutor.sol'}
 SOLC = os.environ.get('PRIGENFI_SLITHER_SOLC', '.venv/bin/solc')

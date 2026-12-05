@@ -1,6 +1,18 @@
 # Next engineering milestones
 
-## Current priority order — November 27, 2026
+## Current priority order — December 5, 2026
+
+Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`). Next, in order:
+
+1. **Real ERC-4337 flow on Anvil** for the agile account: EntryPoint v0.8 from a verified artifact, signed UserOperations (ECDSA and P-256 signers), replacing EntryPoint impersonation.
+2. **Account-wide policy hook**: deny forbidden selectors and self-targeting for every executor, not only `SessionCallExecutor`.
+3. **Guardian recovery with a time delay** and a deterministic factory; then independent review of `contracts/src/accounts/*` (owner action).
+4. **Milestone 3 (owner-blocked):** Zama Sepolia lifecycle with the test wallet; ConfidentialSwap RFQ ABI and pairs from Zama.
+5. **Milestone 4:** research → proposal → policy → explicit owner approval → session grant, end to end on Anvil, with the `/agents` permission preview (prompt 7).
+6. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.
+7. **Post-quantum track (continuous):** re-review `CRYPTO_INVENTORY` at each Zama/OZ/Ethereum upgrade; ask Zama about input-proof and KMS signer post-quantum plans; evaluate a reviewed ML-DSA/FN-DSA ERC-7913 verifier when one exists.
+
+## Previous priority order — November 27, 2026
 
 Milestone 1 (read-only ERC-7579 compatibility assessment) is complete; see `docs/SMART_ACCOUNT_COMPATIBILITY.md`. On 2026-11-29 the full local suite (contracts, `LOCAL_INTEGRATION=1` unit/integration, build, browser, Slither) also passed on the owner's own machine at `f5b9cfe`; Postgres auth/MCP integration (prompt 2) and read-only Sepolia refresh (prompt 3) are the next local runs. Older sections below are preserved as history and partly superseded.
 
