@@ -399,3 +399,13 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - Fetched tags `v5.6.0` (`56a3de2`), `v5.6.1` (`5fd1781`) and the audited commit `68e4095` from the official GitHub repository. The audit baseline is unchanged: `audits/README.md` on `master` still lists v5.6.0 at `68e4095`.
 - 40-file account closure, taken from compiler metadata: v5.6.0 = v5.6.1 = installed package for all 40. Audited→v5.6.0: 20 files changed, of which only `ERC7579Utils` affects bytecode. Rebuild attribution and a 20,000-run differential fuzz (mutation-checked) show the change is equivalent. Details in `docs/SMART_ACCOUNT_ARCHITECTURE.md`; hashes in `docs/evidence/openzeppelin-5.6-account-closure.json`.
 - Checks: `pnpm format:check` passed. No contract or code changed, so the phase 1 suite results still apply.
+
+## December 5, 2026 — Master A phase 3 (rerun): read-only Sepolia evidence with operator RPCs
+
+The operator pointed to the repository-root `.env` (git-ignored). Only variable names were inspected, and `pnpm env:check --file .env` printed status only. All four RPC variables are present and HTTPS. **`env:check` reports `venue-quorum/independence` INVALID: primary and secondary venue RPCs are the same operator.** No URL was printed or recorded.
+
+- `pnpm verify:zama`: passed. Registered Sepolia wrappers were read live.
+- `pnpm verify:swap`: passed at Sepolia block 12278146. ConfidentialSwap proxy `0xab86…8e20`, implementation `0x93FA…52d5`, implementation code hash `0x9814915e…f003e`, proxy code hash `0x864cc9ad…f36a6`, UUPS confirmed. **Identical to the reviewed baseline** in `docs/evidence/`, so this is not a stop condition. `executionAllowed:false`, blockers unchanged (RFQ interface, pair liquidity, agent permission, encrypted settlement, public fallback forbidden).
+- `pnpm verify:vaults`: `consistent` at block 12278146. Registry hash `68be316c…`, router has code, 15/15 linked vaults report accepting deposits, 2 registry entries unlinked (`CONFIDENTIAL_WINTERMUTE_WBTC_VAULT`, `FLOWDESK_AUSD_RWA_VAULT`). Read-only; no deposit made.
+- `pnpm verify:swap:quorum`: **failed closed** with `INDEPENDENT_RPC_OPERATORS_REQUIRED`, as designed. Not rerun with a fallback; `--write-evidence` not used.
+- Owner action: set `PRIGENFI_VENUE_SECONDARY_RPC` to a different operator, then rerun `pnpm verify:swap:quorum`.
