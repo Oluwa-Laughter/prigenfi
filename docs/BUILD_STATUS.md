@@ -368,3 +368,14 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - Tests: `tests/confidential-vaults.test.ts` (7) and `tests/confidential-vaults-local.test.ts` (live Anvil vs `contracts/test/helpers/ConfidentialVaultFixtures.sol` read stubs, not Zama code). A flake (cached `getBlockNumber`) was found and fixed by pinning reads to receipt blocks / `cacheTime: 0`; then 12/12 repeated runs passed. Mutations removing the batcher→vault identity check or reporting a missing `closed()` as `false` each fail the suite; a transport-as-revert mutation was not caught by the read path (transport failure is caught earlier at `getCode`), noted as a gap.
 - Swap: registry lists CONFIDENTIAL_SWAP on Sepolia/mainnet; the SDK has no swap/RFQ module; announcements describe an invite-only beta. Swap execution remains blocked.
 - CLI prompts 9 (read-only vault check) and 10 (first deposit; owner signs with Foundry keystore via `cast send --account`, Claude never touches the key) added.
+
+## December 5, 2026 — Master A phase 1: local verification of `39e8847` (operator machine)
+
+- Toolchain: Node 22.22.0 (nvm; matches `.node-version`), pnpm 10.34.6, Foundry/Anvil v1.8.1, Playwright Chromium, Slither 0.11.6 (`.venv`).
+- `pnpm install --frozen-lockfile` passed. `pnpm contracts:build` passed; `git diff packages/shared/src/generated` empty.
+- `pnpm typecheck` 6/6 workspaces; `pnpm lint` (Biome, 155 files), `pnpm format:check`, `forge fmt --root contracts --check` passed.
+- `pnpm test:contracts`: **66/66** in 7 suites, 0 skipped.
+- Fresh `anvil --silent` + `pnpm local:deploy` + `LOCAL_INTEGRATION=1 pnpm test`: **180/180** in 28 files, 0 skipped.
+- `pnpm build` passed. New Anvil + redeploy, then `LOCAL_INTEGRATION=1 pnpm test:browser`: **11/11** passed, 0 skipped.
+- `python3 scripts/security-scan.py` passed within existing triage: AgentVault 2, VaultFactory 2, MockUSD 0, PrigenAccountPrototype 1, SessionCallExecutor 3, PrigenAgileAccountPrototype 0.
+- First local browser and Slither run covering the December 5 agile-account and confidential-vault commits. No code changed.

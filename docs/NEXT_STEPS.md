@@ -4,6 +4,8 @@
 
 **Update (vaults):** Zama confidential vaults are a publicly documented, SDK-supported confidential venue on Sepolia (`docs/CONFIDENTIAL_VAULTS.md`). Milestone 3 now targets a confidential vault deposit → settlement → claim → redeem lifecycle first; RFQ swaps stay blocked until Zama publishes an interface. Owner: run CLI prompts 9 then 10.
 
+**Local verification (Dec 5, operator machine):** full suite incl. browser and Slither passes at `39e8847` (Master A phase 1).
+
 Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`). Next, in order:
 
 1. **Real ERC-4337 flow on Anvil** for the agile account: EntryPoint v0.8 from a verified artifact, signed UserOperations (ECDSA and P-256 signers), replacing EntryPoint impersonation.
