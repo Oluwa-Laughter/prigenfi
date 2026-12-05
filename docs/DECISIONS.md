@@ -61,3 +61,7 @@ Build the account prototype on the lockfile-pinned OpenZeppelin `AccountERC7579H
 ## December 5, 2026: crypto-agility before post-quantum claims
 
 Owner authority moves from a single fixed ECDSA key to a rotatable threshold set of ERC-7913 signers (OpenZeppelin 5.6.1 `MultiSignerERC7913`), with ERC-7739 nested signatures for ERC-1271 sign-in, in `PrigenAgileAccountPrototype` (Anvil-only). This lets owners rotate keys, recover by threshold and migrate to a post-quantum verifier later without moving assets. PrigenFi will not ship or claim a post-quantum verifier until a reviewed implementation with acceptable gas exists, and does not describe the product as quantum-safe while Ethereum transactions and Zama attestations remain ECDSA. Every cryptographic primitive is tracked in `CRYPTO_INVENTORY` with a test that fails when product code adds an uninventoried call site. See `docs/POST_QUANTUM_READINESS.md`.
+
+## December 5, 2026: keep OpenZeppelin 5.6.1 after the audited-commit diff review
+
+Keep the lockfile pin at 5.6.1. Across the 40-file account closure, 5.6.0→5.6.1 is byte-identical. The only code change since the audited commit `68e4095` that affects bytecode is an equivalent `ERC7579Utils` slice rewrite, attributed by rebuild and checked by differential fuzzing. This is diff evidence, not an audit, and does not replace independent review before any Sepolia deployment.

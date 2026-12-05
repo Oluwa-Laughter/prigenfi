@@ -15,7 +15,7 @@ Evidence reviewed in this session:
 | `2026-02-v5.6.pdf` (SHA-256 `15249a54…f8e80b`)           | Same account files in scope. Two Medium findings, neither in the ERC-7579 account files (memory aliasing; ERC-7786 receiveId).        |
 | Milestone 1 assessor on stock `AccountERC7579`           | No hook support; delegatecall execution supported.                                                                                    |
 
-Caveats, stated plainly: the auditor is OpenZeppelin's own security team (first-party, not independent); the reports cover v5.6.0 while the repository pins **5.6.1** (diff not reviewed here); the files are `draft-` because ERC-7579 itself is a Draft. Alternatives (Safe7579, Kernel, Nexus) were **not** evaluated in this session; they would add new dependencies and require the same evidence review. Choosing OZ minimizes new code and keeps one dependency, but this is a provisional selection pending independent review.
+Caveats, stated plainly: the auditor is OpenZeppelin's own security team (first-party, not independent); the reports cover v5.6.0 while the repository pins **5.6.1** (diff reviewed 2026-12-05, see below); the files are `draft-` because ERC-7579 itself is a Draft. Alternatives (Safe7579, Kernel, Nexus) were **not** evaluated in this session; they would add new dependencies and require the same evidence review. Choosing OZ minimizes new code and keeps one dependency, but this is a provisional selection pending independent review.
 
 ## Components
 
@@ -59,9 +59,19 @@ Parity is enforced three ways: `tests/session-permission.test.ts` parses the Sol
 
 `PrigenAgileAccountPrototype` (v0.2, Anvil-only, unaudited) replaces the single ECDSA owner with an OpenZeppelin `MultiSignerERC7913` threshold set plus `ERC7739` nested ERC-1271 signatures. It adds key rotation (`rotateSigner`), threshold recovery and signature-scheme migration without a new account address, rejects unsafe signers and caps the set at 16. The v0.1 prototype is kept unchanged for existing tests and is superseded for new work. Details, tests and limits: `docs/POST_QUANTUM_READINESS.md`.
 
+## OpenZeppelin audited-commit → 5.6.0 → 5.6.1 diff review (2026-12-05)
+
+**This is a diff review, not an audit.** Source: the official `OpenZeppelin/openzeppelin-contracts` GitHub repository. The audited commit `68e4095` is the one `audits/README.md` on `master` lists for the February 2026 v5.6.0 audit. It is an ancestor of the `v5.6.0` tag (`56a3de2`, 18 commits later). `v5.6.1` is `5fd1781`. File set: the 40 OpenZeppelin sources in the compiler metadata of `PrigenAccountPrototype`, `PrigenAgileAccountPrototype`, `SessionCallExecutor` and `ERC7913P256Verifier`. Full SHA-256 per file and revision: `docs/evidence/openzeppelin-5.6-account-closure.json`.
+
+- **v5.6.0 → v5.6.1:** all 40 files byte-identical. The installed lockfile package equals the `v5.6.1` tag for all 40.
+- **Audited `68e4095` → v5.6.0:** 20 files differ. 15 differ in the version header only. `Arrays`, `Bytes` and `LowLevelCall` differ in comments only. `Strings.escapeJSON` was rewritten, but the account closure uses only `Strings.toString`/`equal`, so it has no bytecode effect. `ERC7579Utils.decodeSingle`/`decodeDelegate` replaced `executionCalldata[0x00:0x14]` with `bytes20(executionCalldata)` and hex slice bounds with decimal ones.
+- **Bytecode attribution:** the three contracts compiled (solc 0.8.30, optimizer 200, metadata off) against the audited tree and against the installed 5.6.1. `SessionCallExecutor` is identical (`48869cc4…`). Both account prototypes differ (v0.1 `2b034fb3…`→`31b974af…`, v0.2 `80814ed2…`→`e2ba9d4e…`). Swapping only the release `draft-ERC7579Utils.sol` into the audited tree reproduces the pinned bytecode exactly for all three, so that file is the entire difference.
+- **Equivalence check:** a scratch differential Foundry test of the audited vs released decoder bodies gave equal success flag, revert data and outputs over 20,000 fuzz runs each plus every input length 0–80. A planted one-byte slice change was caught. The harness was not committed (it would vendor OpenZeppelin code).
+- **Classification:** no behavioural change to the PrigenFi account composition between the audited commit and the pinned 5.6.1. Residual: the audit is first-party, the deployed bytecode is not byte-identical to an audited build, and the audit's scope for the signer/verifier files was not re-checked here. Independent review is still required.
+
 ## Next steps in Milestone 2
 
-1. Review the OZ 5.6.0→5.6.1 diff for account files; seek an independent review of this composition and module before any Sepolia deployment.
+1. ~~Review the OZ 5.6.0→5.6.1 diff~~ done 2026-12-05 (no behavioural change; see above). Seek an independent review of this composition and module before any Sepolia deployment.
 2. Real ERC-4337 flow on Anvil: deploy EntryPoint v0.8 from a verified artifact, build and sign UserOperations, and replace EntryPoint impersonation in tests.
 3. ~~Owner recovery/rotation~~ prototyped in v0.2 (threshold ERC-7913 signers, `rotateSigner`); remaining: time-delayed guardian recovery and a factory with deterministic addresses.
 4. A hook enforcing account-wide invariants (e.g. deny forbidden selectors for every executor, not only this one).

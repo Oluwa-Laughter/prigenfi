@@ -393,3 +393,9 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - **Skipped:** `pnpm verify:zama`, `pnpm verify:swap`, `pnpm verify:swap:quorum`, live `pnpm verify:vaults`. Built-in public fallbacks were deliberately not used, because this phase requires the operator's own RPCs.
 - **Ran (no network):** `pnpm verify:swap:source` passed, `registry-sha256-verified`, source commit `93283992cc39`, SHA-256 `68be316c…d93b5`, unchanged from the pinned baseline, `tradingEnabled:false`. `pnpm verify:vaults --catalog-only` passed: 15 linked Sepolia vaults, 2 unlinked, same source hash.
 - To finish this phase: export the four variables (two venue RPCs from different operators) and rerun prompt 3 and prompt 9.
+
+## December 5, 2026 — Master A phase 4: OpenZeppelin diff review (not an audit)
+
+- Fetched tags `v5.6.0` (`56a3de2`), `v5.6.1` (`5fd1781`) and the audited commit `68e4095` from the official GitHub repository. The audit baseline is unchanged: `audits/README.md` on `master` still lists v5.6.0 at `68e4095`.
+- 40-file account closure, taken from compiler metadata: v5.6.0 = v5.6.1 = installed package for all 40. Audited→v5.6.0: 20 files changed, of which only `ERC7579Utils` affects bytecode. Rebuild attribution and a 20,000-run differential fuzz (mutation-checked) show the change is equivalent. Details in `docs/SMART_ACCOUNT_ARCHITECTURE.md`; hashes in `docs/evidence/openzeppelin-5.6-account-closure.json`.
+- Checks: `pnpm format:check` passed. No contract or code changed, so the phase 1 suite results still apply.

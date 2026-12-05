@@ -1,0 +1,333 @@
+{
+  "generated": "2026-12-05",
+  "source": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+  "auditedCommit": "68e4095c1de9853ae264852178c4466a3046323e",
+  "auditedCommitSource": "audits/README.md on master: February 2026, v5.6.0, OpenZeppelin, 2026-02-v5.6.pdf",
+  "v560TagCommit": "56a3de2cea907c9a500d32e70c275f68393b7ba6",
+  "v561TagCommit": "5fd1781b1454fd1ef8e722282f86f9293cacf256",
+  "installed": "node_modules/@openzeppelin/contracts (lockfile 5.6.1)",
+  "closure": "OpenZeppelin sources in compiler metadata of PrigenAccountPrototype, PrigenAgileAccountPrototype, SessionCallExecutor and ERC7913P256Verifier",
+  "notAnAudit": true,
+  "files": [
+    {
+      "path": "account/Account.sol",
+      "auditedSha256": "d83ca131497027fffb0b0b88dcc7fe29c6676eb3c1e6a81ccf5a8048ff3e62d0",
+      "v560Sha256": "0c9f690efb4f556e3464f0f513b83c4dd9c5c7789cb511a600a2cf9acdf9b9cd",
+      "v561Sha256": "0c9f690efb4f556e3464f0f513b83c4dd9c5c7789cb511a600a2cf9acdf9b9cd",
+      "installedSha256": "0c9f690efb4f556e3464f0f513b83c4dd9c5c7789cb511a600a2cf9acdf9b9cd",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "account/extensions/draft-AccountERC7579.sol",
+      "auditedSha256": "8c5f6128a825d75a13f0a9d5f6dc915ac9c0d86fc512f796adfa27fec8842117",
+      "v560Sha256": "85e3cf337feee14be728eb0e69d8b6060c70d31082aefa58bb01d11c535d8b67",
+      "v561Sha256": "85e3cf337feee14be728eb0e69d8b6060c70d31082aefa58bb01d11c535d8b67",
+      "installedSha256": "85e3cf337feee14be728eb0e69d8b6060c70d31082aefa58bb01d11c535d8b67",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "account/extensions/draft-AccountERC7579Hooked.sol",
+      "auditedSha256": "df60777f09992f35dd2505d3762244dc2131ca6ffb1396305995caf88ba1cb0b",
+      "v560Sha256": "ab37869d828716c99f46bec4d06a8381b11d83e289593813741d144e90c0780c",
+      "v561Sha256": "ab37869d828716c99f46bec4d06a8381b11d83e289593813741d144e90c0780c",
+      "installedSha256": "ab37869d828716c99f46bec4d06a8381b11d83e289593813741d144e90c0780c",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "account/utils/draft-ERC4337Utils.sol",
+      "auditedSha256": "ba7347c54e77126c8500b6e7507ea34e0e6b703b8f28012cd1d232761884fd39",
+      "v560Sha256": "aece100f9118d4969b470f596890b6d0ee96c357270fcb7cceff0c2d6c7708e6",
+      "v561Sha256": "aece100f9118d4969b470f596890b6d0ee96c357270fcb7cceff0c2d6c7708e6",
+      "installedSha256": "aece100f9118d4969b470f596890b6d0ee96c357270fcb7cceff0c2d6c7708e6",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "account/utils/draft-ERC7579Utils.sol",
+      "auditedSha256": "ecdeba50729a5611185771a88ad77a249feb50efea040e0e0b38f20d440014d9",
+      "v560Sha256": "f595aa6842abee05be73a3c32b3851ab5268b88a5b26f7f9f18777a84d79ca73",
+      "v561Sha256": "f595aa6842abee05be73a3c32b3851ab5268b88a5b26f7f9f18777a84d79ca73",
+      "installedSha256": "f595aa6842abee05be73a3c32b3851ab5268b88a5b26f7f9f18777a84d79ca73",
+      "auditedToV560": "code: equivalent slice rewrite (bytecode changes; differential fuzz equal)"
+    },
+    {
+      "path": "interfaces/IERC1271.sol",
+      "auditedSha256": "2d17bba201aa2f9c55e317315b872272a60361848dfceb6b1e77081265c79a27",
+      "v560Sha256": "2d17bba201aa2f9c55e317315b872272a60361848dfceb6b1e77081265c79a27",
+      "v561Sha256": "2d17bba201aa2f9c55e317315b872272a60361848dfceb6b1e77081265c79a27",
+      "installedSha256": "2d17bba201aa2f9c55e317315b872272a60361848dfceb6b1e77081265c79a27",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "interfaces/IERC5267.sol",
+      "auditedSha256": "f89772d2d4fafcbef8b73bb10ee9a3373edec2eedb2f1b302320915b351dc3d1",
+      "v560Sha256": "f89772d2d4fafcbef8b73bb10ee9a3373edec2eedb2f1b302320915b351dc3d1",
+      "v561Sha256": "f89772d2d4fafcbef8b73bb10ee9a3373edec2eedb2f1b302320915b351dc3d1",
+      "installedSha256": "f89772d2d4fafcbef8b73bb10ee9a3373edec2eedb2f1b302320915b351dc3d1",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "interfaces/IERC7913.sol",
+      "auditedSha256": "f66aad4249885b0f11369bfa825dded60aa4baa0d76d9becdac9daa48c350350",
+      "v560Sha256": "f66aad4249885b0f11369bfa825dded60aa4baa0d76d9becdac9daa48c350350",
+      "v561Sha256": "f66aad4249885b0f11369bfa825dded60aa4baa0d76d9becdac9daa48c350350",
+      "installedSha256": "f66aad4249885b0f11369bfa825dded60aa4baa0d76d9becdac9daa48c350350",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "interfaces/draft-IERC4337.sol",
+      "auditedSha256": "a541aefdd29c0dc608de9080bad36becbd7d61d839bfbedcc23cac45d3d39330",
+      "v560Sha256": "b0061e69e8761cc3fdca7066066f792c054db34660be05d9712d94871fd4795b",
+      "v561Sha256": "b0061e69e8761cc3fdca7066066f792c054db34660be05d9712d94871fd4795b",
+      "installedSha256": "b0061e69e8761cc3fdca7066066f792c054db34660be05d9712d94871fd4795b",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "interfaces/draft-IERC7579.sol",
+      "auditedSha256": "d3d31304fe7d36a3f12ad79b362e266663270c93cd00c8e4d000b79ba86afccb",
+      "v560Sha256": "b507137c764032dc447815526d91a6ec2d47c83472745ea6613843b5f4ed2996",
+      "v561Sha256": "b507137c764032dc447815526d91a6ec2d47c83472745ea6613843b5f4ed2996",
+      "installedSha256": "b507137c764032dc447815526d91a6ec2d47c83472745ea6613843b5f4ed2996",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/Address.sol",
+      "auditedSha256": "73e54e15285455f0e01e136c3663732641537614723ae5dbd820eb3cb036b1fd",
+      "v560Sha256": "73e54e15285455f0e01e136c3663732641537614723ae5dbd820eb3cb036b1fd",
+      "v561Sha256": "73e54e15285455f0e01e136c3663732641537614723ae5dbd820eb3cb036b1fd",
+      "installedSha256": "73e54e15285455f0e01e136c3663732641537614723ae5dbd820eb3cb036b1fd",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/Arrays.sol",
+      "auditedSha256": "0e100b239a8a6da4816b9bef69b247100ce89b36a9cc421c774fb46063459162",
+      "v560Sha256": "d0a51abdcac27c02821939ed07419b88950bac4117ee75e105010674ef6593c0",
+      "v561Sha256": "d0a51abdcac27c02821939ed07419b88950bac4117ee75e105010674ef6593c0",
+      "installedSha256": "d0a51abdcac27c02821939ed07419b88950bac4117ee75e105010674ef6593c0",
+      "auditedToV560": "comments only"
+    },
+    {
+      "path": "utils/Bytes.sol",
+      "auditedSha256": "129ab121819bbef61116f0ec7536d3f0a8302c3ae086b2985f4b1d33c8bde0fe",
+      "v560Sha256": "3ce9120a27934c75a074cb785d3a88868069ef6529dbe4dc6b845af0836f3c70",
+      "v561Sha256": "3ce9120a27934c75a074cb785d3a88868069ef6529dbe4dc6b845af0836f3c70",
+      "installedSha256": "3ce9120a27934c75a074cb785d3a88868069ef6529dbe4dc6b845af0836f3c70",
+      "auditedToV560": "comments only"
+    },
+    {
+      "path": "utils/Calldata.sol",
+      "auditedSha256": "f400ffb13072d2cbe1de51c78e4fc38d1c29e2b1d7cb0b53c2641bed0effa4d6",
+      "v560Sha256": "f400ffb13072d2cbe1de51c78e4fc38d1c29e2b1d7cb0b53c2641bed0effa4d6",
+      "v561Sha256": "f400ffb13072d2cbe1de51c78e4fc38d1c29e2b1d7cb0b53c2641bed0effa4d6",
+      "installedSha256": "f400ffb13072d2cbe1de51c78e4fc38d1c29e2b1d7cb0b53c2641bed0effa4d6",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/Comparators.sol",
+      "auditedSha256": "52fb1c8f57967d42a3214bde4a8a414ab25c2e3a844d00e171ca56487024e009",
+      "v560Sha256": "52fb1c8f57967d42a3214bde4a8a414ab25c2e3a844d00e171ca56487024e009",
+      "v561Sha256": "52fb1c8f57967d42a3214bde4a8a414ab25c2e3a844d00e171ca56487024e009",
+      "installedSha256": "52fb1c8f57967d42a3214bde4a8a414ab25c2e3a844d00e171ca56487024e009",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/Errors.sol",
+      "auditedSha256": "0704b9d6c032cca8512a3bc3f30f49f86f1f03102d2896a3d23e794b82efea66",
+      "v560Sha256": "0704b9d6c032cca8512a3bc3f30f49f86f1f03102d2896a3d23e794b82efea66",
+      "v561Sha256": "0704b9d6c032cca8512a3bc3f30f49f86f1f03102d2896a3d23e794b82efea66",
+      "installedSha256": "0704b9d6c032cca8512a3bc3f30f49f86f1f03102d2896a3d23e794b82efea66",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/LowLevelCall.sol",
+      "auditedSha256": "46fdd614fc3ffa83484d94c8797f4b6c03dbf93800a7b5397fd050bb16ffc581",
+      "v560Sha256": "e128cbe9c6c406d5a42c26e4079c0a95b369ce552f2d0c3dfd2fcb836c5708f2",
+      "v561Sha256": "e128cbe9c6c406d5a42c26e4079c0a95b369ce552f2d0c3dfd2fcb836c5708f2",
+      "installedSha256": "e128cbe9c6c406d5a42c26e4079c0a95b369ce552f2d0c3dfd2fcb836c5708f2",
+      "auditedToV560": "comments only"
+    },
+    {
+      "path": "utils/Packing.sol",
+      "auditedSha256": "766829f6d9758a1318dd009143912d7aa6bbafa4f4b2a137c94d7f81a73b38ac",
+      "v560Sha256": "766829f6d9758a1318dd009143912d7aa6bbafa4f4b2a137c94d7f81a73b38ac",
+      "v561Sha256": "766829f6d9758a1318dd009143912d7aa6bbafa4f4b2a137c94d7f81a73b38ac",
+      "installedSha256": "766829f6d9758a1318dd009143912d7aa6bbafa4f4b2a137c94d7f81a73b38ac",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/Panic.sol",
+      "auditedSha256": "270fc8401c1a13fae6a7a4a2dd6e381b95d658896701e51f0d3e2688acab3dec",
+      "v560Sha256": "270fc8401c1a13fae6a7a4a2dd6e381b95d658896701e51f0d3e2688acab3dec",
+      "v561Sha256": "270fc8401c1a13fae6a7a4a2dd6e381b95d658896701e51f0d3e2688acab3dec",
+      "installedSha256": "270fc8401c1a13fae6a7a4a2dd6e381b95d658896701e51f0d3e2688acab3dec",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/ReentrancyGuard.sol",
+      "auditedSha256": "94e409e8f6e3184236651a6cc2b1a6a3ea0f0a25eb85b71e524ad5791bb2fbc8",
+      "v560Sha256": "94e409e8f6e3184236651a6cc2b1a6a3ea0f0a25eb85b71e524ad5791bb2fbc8",
+      "v561Sha256": "94e409e8f6e3184236651a6cc2b1a6a3ea0f0a25eb85b71e524ad5791bb2fbc8",
+      "installedSha256": "94e409e8f6e3184236651a6cc2b1a6a3ea0f0a25eb85b71e524ad5791bb2fbc8",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/ShortStrings.sol",
+      "auditedSha256": "1cfa08d3c551e9ec0b9cd249b09987f04e7e90f352e1a5e3b0d6a3bc426b3de7",
+      "v560Sha256": "1cfa08d3c551e9ec0b9cd249b09987f04e7e90f352e1a5e3b0d6a3bc426b3de7",
+      "v561Sha256": "1cfa08d3c551e9ec0b9cd249b09987f04e7e90f352e1a5e3b0d6a3bc426b3de7",
+      "installedSha256": "1cfa08d3c551e9ec0b9cd249b09987f04e7e90f352e1a5e3b0d6a3bc426b3de7",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/SlotDerivation.sol",
+      "auditedSha256": "f8e5f2c672918a21720ce3b5e2637c6366aa0652d085c0478fc0d0d6edb76386",
+      "v560Sha256": "f8e5f2c672918a21720ce3b5e2637c6366aa0652d085c0478fc0d0d6edb76386",
+      "v561Sha256": "f8e5f2c672918a21720ce3b5e2637c6366aa0652d085c0478fc0d0d6edb76386",
+      "installedSha256": "f8e5f2c672918a21720ce3b5e2637c6366aa0652d085c0478fc0d0d6edb76386",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/StorageSlot.sol",
+      "auditedSha256": "75704538dcb223239280c6726d9a31cf769a7816718517c997fc7d63bdb70778",
+      "v560Sha256": "75704538dcb223239280c6726d9a31cf769a7816718517c997fc7d63bdb70778",
+      "v561Sha256": "75704538dcb223239280c6726d9a31cf769a7816718517c997fc7d63bdb70778",
+      "installedSha256": "75704538dcb223239280c6726d9a31cf769a7816718517c997fc7d63bdb70778",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/Strings.sol",
+      "auditedSha256": "3de05dcb48f4e622fbe6af2ec9a157c11e536bd87e9ef0134c3ca83031620a52",
+      "v560Sha256": "e318709bbe73a7831d64c1351e8bdc43780b245f25191234e361e6ab9b98c67b",
+      "v561Sha256": "e318709bbe73a7831d64c1351e8bdc43780b245f25191234e361e6ab9b98c67b",
+      "installedSha256": "e318709bbe73a7831d64c1351e8bdc43780b245f25191234e361e6ab9b98c67b",
+      "auditedToV560": "code: escapeJSON rewrite (unreachable from account closure; no bytecode effect)"
+    },
+    {
+      "path": "utils/cryptography/ECDSA.sol",
+      "auditedSha256": "4cd776a09e394357a8915cc3e7fe084cab67e6e96eacdb3f494694fcf7eb4666",
+      "v560Sha256": "ba7c2d314fcd61c9783e0b3f0c664d004b76b408fda6a84edc8267d17c5012d6",
+      "v561Sha256": "ba7c2d314fcd61c9783e0b3f0c664d004b76b408fda6a84edc8267d17c5012d6",
+      "installedSha256": "ba7c2d314fcd61c9783e0b3f0c664d004b76b408fda6a84edc8267d17c5012d6",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/EIP712.sol",
+      "auditedSha256": "2845caaaf70757b6cce612ae4ffbec2c382cb3d1cb9765c98fa649c0f5f1c794",
+      "v560Sha256": "2845caaaf70757b6cce612ae4ffbec2c382cb3d1cb9765c98fa649c0f5f1c794",
+      "v561Sha256": "2845caaaf70757b6cce612ae4ffbec2c382cb3d1cb9765c98fa649c0f5f1c794",
+      "installedSha256": "2845caaaf70757b6cce612ae4ffbec2c382cb3d1cb9765c98fa649c0f5f1c794",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/cryptography/Hashes.sol",
+      "auditedSha256": "ecdbce11c5ecdf32b306e26b8ab1b878327c08154b4ccd04518b6b64b298cf31",
+      "v560Sha256": "ecdbce11c5ecdf32b306e26b8ab1b878327c08154b4ccd04518b6b64b298cf31",
+      "v561Sha256": "ecdbce11c5ecdf32b306e26b8ab1b878327c08154b4ccd04518b6b64b298cf31",
+      "installedSha256": "ecdbce11c5ecdf32b306e26b8ab1b878327c08154b4ccd04518b6b64b298cf31",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/cryptography/MessageHashUtils.sol",
+      "auditedSha256": "99e4121768543c700686817be41fffec6d0f1025262be4a84e7e6ca596ad0c02",
+      "v560Sha256": "538a0d7c4f0ec5a8562f58561890f7b49d14580674ecf58bc5f505b45c73df65",
+      "v561Sha256": "538a0d7c4f0ec5a8562f58561890f7b49d14580674ecf58bc5f505b45c73df65",
+      "installedSha256": "538a0d7c4f0ec5a8562f58561890f7b49d14580674ecf58bc5f505b45c73df65",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/P256.sol",
+      "auditedSha256": "0d7bb2f2b5e0ceb0e1a28523ee179c1aee5980cb793df739dd9ccf87170dffe2",
+      "v560Sha256": "0d7bb2f2b5e0ceb0e1a28523ee179c1aee5980cb793df739dd9ccf87170dffe2",
+      "v561Sha256": "0d7bb2f2b5e0ceb0e1a28523ee179c1aee5980cb793df739dd9ccf87170dffe2",
+      "installedSha256": "0d7bb2f2b5e0ceb0e1a28523ee179c1aee5980cb793df739dd9ccf87170dffe2",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/cryptography/SignatureChecker.sol",
+      "auditedSha256": "c93cb90af616fdc5a9c2fed89ff0a231ff9d5ccdffba406010403d387a0476ae",
+      "v560Sha256": "acc520422fac0a9edb85d7268085a63219a0db9e4406cd155d5c74c94e35f590",
+      "v561Sha256": "acc520422fac0a9edb85d7268085a63219a0db9e4406cd155d5c74c94e35f590",
+      "installedSha256": "acc520422fac0a9edb85d7268085a63219a0db9e4406cd155d5c74c94e35f590",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/draft-ERC7739Utils.sol",
+      "auditedSha256": "00d1159db0fc9cc5862336458149d93bf84fc249e2591b85a59712aa79e9f6b3",
+      "v560Sha256": "e3a2a7ae79126e1f64605753901751b6d5ebe6c6336e567e5ba7e9fe30121f72",
+      "v561Sha256": "e3a2a7ae79126e1f64605753901751b6d5ebe6c6336e567e5ba7e9fe30121f72",
+      "installedSha256": "e3a2a7ae79126e1f64605753901751b6d5ebe6c6336e567e5ba7e9fe30121f72",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/signers/AbstractSigner.sol",
+      "auditedSha256": "1119a95e6a2b709a6961fc9d5aa0a3d43249857d2edd05a174e191c573329111",
+      "v560Sha256": "1119a95e6a2b709a6961fc9d5aa0a3d43249857d2edd05a174e191c573329111",
+      "v561Sha256": "1119a95e6a2b709a6961fc9d5aa0a3d43249857d2edd05a174e191c573329111",
+      "installedSha256": "1119a95e6a2b709a6961fc9d5aa0a3d43249857d2edd05a174e191c573329111",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/cryptography/signers/MultiSignerERC7913.sol",
+      "auditedSha256": "6a7d64c0d0f49e8a57f868576632fa5746de21a266a3ddfff37b9d169bfb7a18",
+      "v560Sha256": "ce6e9bb2732ef0769350e48dba6f982fd98a27d98cc7ca50f51fd7732dde2a9f",
+      "v561Sha256": "ce6e9bb2732ef0769350e48dba6f982fd98a27d98cc7ca50f51fd7732dde2a9f",
+      "installedSha256": "ce6e9bb2732ef0769350e48dba6f982fd98a27d98cc7ca50f51fd7732dde2a9f",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/signers/SignerECDSA.sol",
+      "auditedSha256": "eb7f2c3fea61b0f6f59f47af7328bf33bd8b8b7c81a2edbf71600367c81375d3",
+      "v560Sha256": "f7d1dfe2512a72f21d53a818963aebbd9017b41cdde7dcb6dc566adfec273044",
+      "v561Sha256": "f7d1dfe2512a72f21d53a818963aebbd9017b41cdde7dcb6dc566adfec273044",
+      "installedSha256": "f7d1dfe2512a72f21d53a818963aebbd9017b41cdde7dcb6dc566adfec273044",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/cryptography/signers/draft-ERC7739.sol",
+      "auditedSha256": "fb3e370a0eb733cf6a63df53ef0c438538d7684178bdbb17f43f44b4e19178ab",
+      "v560Sha256": "fb3e370a0eb733cf6a63df53ef0c438538d7684178bdbb17f43f44b4e19178ab",
+      "v561Sha256": "fb3e370a0eb733cf6a63df53ef0c438538d7684178bdbb17f43f44b4e19178ab",
+      "installedSha256": "fb3e370a0eb733cf6a63df53ef0c438538d7684178bdbb17f43f44b4e19178ab",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/cryptography/verifiers/ERC7913P256Verifier.sol",
+      "auditedSha256": "5f9d91e2faed416e04d1e90f6441fa0c46ea46a036010b298fa3fb4b97de6321",
+      "v560Sha256": "5f9d91e2faed416e04d1e90f6441fa0c46ea46a036010b298fa3fb4b97de6321",
+      "v561Sha256": "5f9d91e2faed416e04d1e90f6441fa0c46ea46a036010b298fa3fb4b97de6321",
+      "installedSha256": "5f9d91e2faed416e04d1e90f6441fa0c46ea46a036010b298fa3fb4b97de6321",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/math/Math.sol",
+      "auditedSha256": "5be69156ca8336ae96d405e6ad4e4dda249b99dba2a0f1c2e2ba05be6dc0467e",
+      "v560Sha256": "bdfdbe133991c0c78042957ff5cd97167926fcaf6d15664f3835a076cb066457",
+      "v561Sha256": "bdfdbe133991c0c78042957ff5cd97167926fcaf6d15664f3835a076cb066457",
+      "installedSha256": "bdfdbe133991c0c78042957ff5cd97167926fcaf6d15664f3835a076cb066457",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/math/SafeCast.sol",
+      "auditedSha256": "1746843630c8270c8096cf83c6ada02783e852dd9df8fc6552c681b4fad9ab50",
+      "v560Sha256": "5779bc848bde39f1ad7bc02b4f708a0040888e0083b1a33f119cd94639350134",
+      "v561Sha256": "5779bc848bde39f1ad7bc02b4f708a0040888e0083b1a33f119cd94639350134",
+      "installedSha256": "5779bc848bde39f1ad7bc02b4f708a0040888e0083b1a33f119cd94639350134",
+      "auditedToV560": "version header only"
+    },
+    {
+      "path": "utils/math/SignedMath.sol",
+      "auditedSha256": "1ed50b1056af886752f0fb48a0165d381e69bb4a4b18b893b066dc144a7e08d7",
+      "v560Sha256": "1ed50b1056af886752f0fb48a0165d381e69bb4a4b18b893b066dc144a7e08d7",
+      "v561Sha256": "1ed50b1056af886752f0fb48a0165d381e69bb4a4b18b893b066dc144a7e08d7",
+      "installedSha256": "1ed50b1056af886752f0fb48a0165d381e69bb4a4b18b893b066dc144a7e08d7",
+      "auditedToV560": "identical"
+    },
+    {
+      "path": "utils/structs/EnumerableSet.sol",
+      "auditedSha256": "6d19569c756ccbebf823c5eac7e4fe8d8440f5092595a79bf46d14cbe36eba7d",
+      "v560Sha256": "76c7af99039281b3075780b21b4e2f6be0166d09f89c24171b4bed3b1961c810",
+      "v561Sha256": "76c7af99039281b3075780b21b4e2f6be0166d09f89c24171b4bed3b1961c810",
+      "installedSha256": "76c7af99039281b3075780b21b4e2f6be0166d09f89c24171b4bed3b1961c810",
+      "auditedToV560": "version header only"
+    }
+  ]
+}
