@@ -16,7 +16,8 @@
     "./erc7579-assessment": "./src/erc7579-assessment.ts",
     "./session-permission": "./src/session-permission.ts",
     "./crypto-inventory": "./src/crypto-inventory.ts",
-    "./confidential-vaults": "./src/confidential-vaults.ts"
+    "./confidential-vaults": "./src/confidential-vaults.ts",
+    "./confidential-vault-pinned": "./src/confidential-vault-pinned.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

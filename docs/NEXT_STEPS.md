@@ -12,9 +12,10 @@ Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`
 2. **Account-wide policy hook**: deny forbidden selectors and self-targeting for every executor, not only `SessionCallExecutor`.
 3. **Guardian recovery with a time delay** and a deterministic factory; then independent review of `contracts/src/accounts/*` (owner action).
 4. **Milestone 3 (owner-blocked):** Zama Sepolia lifecycle with the test wallet; ConfidentialSwap RFQ ABI and pairs from Zama.
-5. **Milestone 4:** research → proposal → policy → explicit owner approval → session grant, end to end on Anvil, with the `/agents` permission preview (prompt 7).
-6. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.
-7. **Post-quantum track (continuous):** re-review `CRYPTO_INVENTORY` at each Zama/OZ/Ethereum upgrade; ask Zama about input-proof and KMS signer post-quantum plans; evaluate a reviewed ML-DSA/FN-DSA ERC-7913 verifier when one exists.
+5. **Milestone 4:** research → proposal → policy → explicit owner approval → session grant, end to end on Anvil. The `/agents` owner permission preview (disabled grant control) and the read-only Confidential vaults panel shipped 2026-12-05. Live vault status on a deployment needs the operator to set a server-side `SEPOLIA_RPC_URL`; without it the panel reports "unavailable".
+6. **Evidence-writing scripts:** make `verify:zama` and `verify:swap` write `docs/evidence/*` only behind an explicit flag; today they overwrite the files and `verify:zama` drops historical provenance records.
+7. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.
+8. **Post-quantum track (continuous):** re-review `CRYPTO_INVENTORY` at each Zama/OZ/Ethereum upgrade; ask Zama about input-proof and KMS signer post-quantum plans; evaluate a reviewed ML-DSA/FN-DSA ERC-7913 verifier when one exists.
 
 ## Previous priority order — November 27, 2026
 
