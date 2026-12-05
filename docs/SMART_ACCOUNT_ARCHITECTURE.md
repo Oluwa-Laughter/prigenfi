@@ -65,14 +65,35 @@ Parity is enforced three ways: `tests/session-permission.test.ts` parses the Sol
 
 - **v5.6.0 → v5.6.1:** all 40 files byte-identical. The installed lockfile package equals the `v5.6.1` tag for all 40.
 - **Audited `68e4095` → v5.6.0:** 20 files differ. 15 differ in the version header only. `Arrays`, `Bytes` and `LowLevelCall` differ in comments only. `Strings.escapeJSON` was rewritten, but the account closure uses only `Strings.toString`/`equal`, so it has no bytecode effect. `ERC7579Utils.decodeSingle`/`decodeDelegate` replaced `executionCalldata[0x00:0x14]` with `bytes20(executionCalldata)` and hex slice bounds with decimal ones.
-- **Bytecode attribution:** the three contracts compiled (solc 0.8.30, optimizer 200, metadata off) against the audited tree and against the installed 5.6.1. `SessionCallExecutor` is identical (`48869cc4…`). Both account prototypes differ (v0.1 `2b034fb3…`→`31b974af…`, v0.2 `80814ed2…`→`e2ba9d4e…`). Swapping only the release `draft-ERC7579Utils.sol` into the audited tree reproduces the pinned bytecode exactly for all three, so that file is the entire difference.
+- **Bytecode attribution:** the three contracts compiled (solc 0.8.30, optimizer 200, metadata off) against the audited tree and against the installed 5.6.1. `SessionCallExecutor` is identical (`48869cc4…`). Both account prototypes differ (v0.1 `2b034fb3…`→`31b974af…`, v0.2 `80814ed2…`→`e2ba9d4e…`). Swapping only the release `draft-ERC7579Utils.sol` into the audited tree reproduces the pinned bytecode exactly for all three, so that file is the entire difference. These hashes are for the account source before the 2026-12-05 EntryPoint v0.8 pin (next section); the attribution result does not depend on it.
 - **Equivalence check:** a scratch differential Foundry test of the audited vs released decoder bodies gave equal success flag, revert data and outputs over 20,000 fuzz runs each plus every input length 0–80. A planted one-byte slice change was caught. The harness was not committed (it would vendor OpenZeppelin code).
 - **Classification:** no behavioural change to the PrigenFi account composition between the audited commit and the pinned 5.6.1. Residual: the audit is first-party, the deployed bytecode is not byte-identical to an audited build, and the audit's scope for the signer/verifier files was not re-checked here. Independent review is still required.
+
+## Real ERC-4337 UserOperations on Anvil (2026-12-05)
+
+**EntryPoint.** Official eth-infinitism EntryPoint **v0.8.0** (tag `v0.8.0`, commit `4cbc060`), pinned as `contracts/test/fixtures/entrypoint-v0.8.0.initcode.hex`, with full provenance in `docs/evidence/entrypoint-v0.8.0.json`. The evidence chain:
+
+- The 17 `contracts/*` sources in the release's recorded solc input are byte-identical to the tag.
+- solc 0.8.28 (viaIR, 1,000,000 runs, cancun) on that input reproduces the release artifact's init code byte-for-byte.
+- CREATE2 through `0x4e59…956C` with salt `0x0a59…35e9` lands on the canonical `0x4337084D…f108`.
+- On Anvil, the deployed runtime equals the compiler template outside its 352 immutable bytes. The chain-31337 runtime code hash `0x0a58ad57…67b4` is asserted by every test.
+
+**Version decision.** OpenZeppelin 5.6.1 `Account.entryPoint()` defaults to **v0.9** (`0x433709…D009`). The eth-infinitism `v0.9.0` tag ships no v0.9 deployment record (its `deployments/ethereum/EntryPoint.json` still describes v0.8), so v0.9 cannot yet be reproduced at its canonical address with the same evidence. Both prototypes therefore override `entryPoint()` to `ERC4337Utils.ENTRYPOINT_V08`. Moving to v0.9 needs an equivalent verified artifact and salt.
+
+**Tests (no EntryPoint impersonation in either account suite).**
+
+- `contracts/test/helpers/EntryPointV08Harness.sol` deploys the pinned EntryPoint and submits real `handleOps`. It checks inner reverts exactly through `UserOperationRevertReason`, and validation failures by their `AA2x` code.
+- `PrigenAgileAccountPrototype.t.sol`: 20 tests, all owner actions via signed operations. New: ECDSA-signed op executes; wrong signer and forged claim → AA24; replayed op → AA25; P-256-signed op (through `ERC7913P256Verifier`) executes after ECDSA→P-256 rotation, the old key → AA24; owner-signed grant of a session targeting `rotateSigner` on the account → `InvalidTarget`; a session granted by UserOperation is unusable after expiry.
+- `SessionCallExecutor.t.sol` (v0.1 account): 20 tests, owner actions via signed ops, with forged-signature (AA24) and replay (AA25) checks.
+- `tests/userop-entrypoint-local.test.ts` (live Anvil, `LOCAL_INTEGRATION=1`): deploys the EntryPoint from the fixture over JSON-RPC. The owner is an unlocked Anvil account signing with `eth_signTypedData_v4`, so no key is in any file. viem's EIP-712 hash equals on-chain `getUserOpHash`. Positive execution, AA24 outsider and AA25 replay are covered.
+- Mutations: an "accept any signature" agile account failed 8 tests; un-pinning the EntryPoint (v0.9) failed 17; an outsider-signed "owner" op failed the live test.
+
+**Still impersonating:** the older TypeScript live tests (`session-executor-local`, `session-permission-local`, `erc7579-local`) still drive owner calls with `anvil_impersonateAccount` on the EntryPoint address. No bundler or paymaster is involved; `handleOps` is called directly by a test account acting as the bundler.
 
 ## Next steps in Milestone 2
 
 1. ~~Review the OZ 5.6.0→5.6.1 diff~~ done 2026-12-05 (no behavioural change; see above). Seek an independent review of this composition and module before any Sepolia deployment.
-2. Real ERC-4337 flow on Anvil: deploy EntryPoint v0.8 from a verified artifact, build and sign UserOperations, and replace EntryPoint impersonation in tests.
+2. ~~Real ERC-4337 flow on Anvil~~ done 2026-12-05 for both Foundry account suites plus one live test (above). Remaining: convert the older TypeScript live tests and evaluate EntryPoint v0.9 once a verified artifact exists.
 3. ~~Owner recovery/rotation~~ prototyped in v0.2 (threshold ERC-7913 signers, `rotateSigner`); remaining: time-delayed guardian recovery and a factory with deterministic addresses.
 4. A hook enforcing account-wide invariants (e.g. deny forbidden selectors for every executor, not only this one).
 5. Connect to the Milestone 3 venue: session target and selector restricted to a verified confidential venue, plus an encrypted budget.

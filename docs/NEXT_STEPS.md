@@ -8,7 +8,7 @@
 
 Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`). Next, in order:
 
-1. **Real ERC-4337 flow on Anvil** for the agile account: EntryPoint v0.8 from a verified artifact, signed UserOperations (ECDSA and P-256 signers), replacing EntryPoint impersonation.
+1. ~~**Real ERC-4337 flow on Anvil**~~ done 2026-12-05: pinned, reproducibly verified EntryPoint v0.8.0; signed ECDSA and P-256 UserOperations through `handleOps`; no impersonation in the Foundry account suites. Follow-ups: convert the three older TypeScript live tests; evaluate v0.9 (OpenZeppelin's default) once a verified artifact exists.
 2. **Account-wide policy hook**: deny forbidden selectors and self-targeting for every executor, not only `SessionCallExecutor`.
 3. **Guardian recovery with a time delay** and a deterministic factory; then independent review of `contracts/src/accounts/*` (owner action).
 4. **Milestone 3 (owner-blocked):** Zama Sepolia lifecycle with the test wallet; ConfidentialSwap RFQ ABI and pairs from Zama.

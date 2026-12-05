@@ -65,3 +65,7 @@ Owner authority moves from a single fixed ECDSA key to a rotatable threshold set
 ## December 5, 2026: keep OpenZeppelin 5.6.1 after the audited-commit diff review
 
 Keep the lockfile pin at 5.6.1. Across the 40-file account closure, 5.6.0→5.6.1 is byte-identical. The only code change since the audited commit `68e4095` that affects bytecode is an equivalent `ERC7579Utils` slice rewrite, attributed by rebuild and checked by differential fuzzing. This is diff evidence, not an audit, and does not replace independent review before any Sepolia deployment.
+
+## December 5, 2026: pin the account prototypes to EntryPoint v0.8.0
+
+OpenZeppelin 5.6.1 accounts default to EntryPoint v0.9, but only v0.8.0 has an official release artifact that PrigenFi can reproduce from source to the canonical CREATE2 address (`docs/evidence/entrypoint-v0.8.0.json`). Both Anvil-only prototypes override `entryPoint()` to `ERC4337Utils.ENTRYPOINT_V08`, and account tests use the real EntryPoint instead of impersonation. Revisit when a verifiable v0.9 artifact and salt are available. This changes no deployed contract; none exists.

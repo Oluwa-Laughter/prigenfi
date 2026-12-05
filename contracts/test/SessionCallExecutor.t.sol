@@ -6,12 +6,14 @@ import {SessionCallExecutor} from "../src/accounts/SessionCallExecutor.sol";
 import {Account} from "@openzeppelin/contracts/account/Account.sol";
 import {ERC7579Utils} from "@openzeppelin/contracts/account/utils/draft-ERC7579Utils.sol";
 import {
+    IERC7579Execution,
     IERC7579ModuleConfig,
     MODULE_TYPE_EXECUTOR,
     MODULE_TYPE_HOOK,
     MODULE_TYPE_VALIDATOR
 } from "@openzeppelin/contracts/interfaces/draft-IERC7579.sol";
 import {PackedUserOperation} from "@openzeppelin/contracts/interfaces/draft-IERC4337.sol";
+import {EntryPointV08Harness} from "./helpers/EntryPointV08Harness.sol";
 
 interface VmSession {
     function prank(address) external;
@@ -37,7 +39,9 @@ contract LocalSessionTarget {
     function other() external {}
 }
 
-contract SessionCallExecutorTest {
+/// @dev Owner actions are real signed UserOperations through the official EntryPoint v0.8.0 (`handleOps`);
+/// the EntryPoint is never impersonated.
+contract SessionCallExecutorTest is EntryPointV08Harness {
     VmSession private constant vm = VmSession(address(uint160(uint256(keccak256("hevm cheat code")))));
     // Ephemeral Foundry test key for signature-path tests only; not a real secret.
     uint256 private constant OWNER_TEST_KEY = 0xA11CE;
@@ -48,7 +52,6 @@ contract SessionCallExecutorTest {
     SessionCallExecutor private executor;
     LocalSessionTarget private target;
     address private owner;
-    address private entryPoint;
 
     function setUp() public {
         vm.warp(1_800_000_000);
@@ -56,15 +59,32 @@ contract SessionCallExecutorTest {
         account = new PrigenAccountPrototype(owner);
         executor = new SessionCallExecutor();
         target = new LocalSessionTarget();
-        entryPoint = address(account.entryPoint());
+        _deployEntryPointV08();
+        _fundAccount(address(account));
     }
 
     // ------------------------------------------------------------ helpers
 
-    /// @dev Simulates an owner-validated UserOperation: EntryPoint calls account.execute.
-    function _ownerExecute(address to, bytes memory data) internal returns (bytes[] memory) {
-        vm.prank(entryPoint);
-        return _executeSingle(to, data);
+    /// @dev A UserOperation with `callData`, signed by the owner test key over the EntryPoint's userOpHash.
+    function _signedOp(bytes memory callData, uint256 key) internal view returns (PackedUserOperation memory op) {
+        bytes32 userOpHash;
+        (op, userOpHash) = _draftUserOp(address(account), callData);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, userOpHash);
+        op.signature = abi.encodePacked(r, s, v);
+    }
+
+    function _singleCall(address to, bytes memory data) internal pure returns (bytes memory) {
+        return abi.encodeCall(IERC7579Execution.execute, (bytes32(0), abi.encodePacked(to, uint256(0), data)));
+    }
+
+    /// @dev Owner-validated UserOperation: the real EntryPoint validates the signature and calls account.execute.
+    function _ownerExecute(address to, bytes memory data) internal {
+        _expectOpSuccess(_signedOp(_singleCall(to, data), OWNER_TEST_KEY));
+    }
+
+    /// @dev Owner-validated UserOperation whose account call must revert with exactly `reason`.
+    function _ownerExecuteReverts(address to, bytes memory data, bytes memory reason) internal {
+        _expectOpExecutionRevert(_signedOp(_singleCall(to, data), OWNER_TEST_KEY), reason);
     }
 
     function _executeSingle(address to, bytes memory data) internal returns (bytes[] memory) {
@@ -124,9 +144,16 @@ contract SessionCallExecutorTest {
         require(!account.supportsExecutionMode(bytes32(uint256(0xff) << 248)), "DELEGATECALL_UNSUPPORTED");
         require(!account.supportsExecutionMode(bytes32(uint256(0xff01) << 240)), "DELEGATECALL_TRY_UNSUPPORTED");
 
-        vm.prank(entryPoint);
-        vm.expectRevert(abi.encodeWithSelector(PrigenAccountPrototype.PrigenDelegatecallForbidden.selector));
-        account.execute(bytes32(uint256(0xff) << 248), abi.encodePacked(address(target), bytes("")));
+        _expectOpExecutionRevert(
+            _signedOp(
+                abi.encodeCall(
+                    IERC7579Execution.execute,
+                    (bytes32(uint256(0xff) << 248), abi.encodePacked(address(target), bytes("")))
+                ),
+                OWNER_TEST_KEY
+            ),
+            abi.encodeWithSelector(PrigenAccountPrototype.PrigenDelegatecallForbidden.selector)
+        );
     }
 
     function test_outsiderAndOwnerEoaCannotExecuteDirectly() public {
@@ -140,22 +167,22 @@ contract SessionCallExecutorTest {
     }
 
     function test_onlyOwnerSignatureValidatesUserOp() public {
-        bytes32 userOpHash = keccak256("prigenfi.test.userop");
-        PackedUserOperation memory op;
-        op.sender = address(account);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(OWNER_TEST_KEY, userOpHash);
-        op.signature = abi.encodePacked(r, s, v);
-        vm.prank(entryPoint);
-        require(account.validateUserOp(op, userOpHash, 0) == 0, "OWNER_SIG_VALID");
+        bytes memory ping = _singleCall(address(target), abi.encodeCall(LocalSessionTarget.ping, (1)));
+        // Another key's signature is rejected by the real EntryPoint and nothing executes.
+        PackedUserOperation memory forged = _signedOp(ping, 0xB0B);
+        _expectValidationError(forged, "AA24 signature error");
+        require(target.pings() == 0, "FORGED_NOT_EXECUTED");
+        // The owner's signature validates and the call executes from the account.
+        PackedUserOperation memory op = _signedOp(ping, OWNER_TEST_KEY);
+        _expectOpSuccess(op);
+        require(target.pings() == 1 && target.lastCaller() == address(account), "OWNER_EXECUTED");
+        // Resubmitting the same signed operation is a nonce replay.
+        _expectValidationError(op, "AA25 invalid account nonce");
 
-        (v, r, s) = vm.sign(0xB0B, userOpHash);
-        op.signature = abi.encodePacked(r, s, v);
-        vm.prank(entryPoint);
-        require(account.validateUserOp(op, userOpHash, 0) == 1, "OTHER_SIG_INVALID");
-
+        // Only the EntryPoint may call validateUserOp.
         vm.prank(OUTSIDER);
         vm.expectRevert(abi.encodeWithSelector(Account.AccountUnauthorized.selector, OUTSIDER));
-        account.validateUserOp(op, userOpHash, 0);
+        account.validateUserOp(op, bytes32(0), 0);
     }
 
     function test_outsiderCannotInstallModule() public {
@@ -166,18 +193,11 @@ contract SessionCallExecutorTest {
     }
 
     function test_executorCannotBeInstalledAsValidator() public {
-        vm.prank(entryPoint);
-        vm.expectRevert(
+        _ownerExecuteReverts(
+            address(account),
+            abi.encodeCall(IERC7579ModuleConfig.installModule, (MODULE_TYPE_VALIDATOR, address(executor), "")),
             abi.encodeWithSelector(
                 ERC7579Utils.ERC7579MismatchedModuleTypeId.selector, MODULE_TYPE_VALIDATOR, address(executor)
-            )
-        );
-        account.execute(
-            bytes32(0),
-            abi.encodePacked(
-                address(account),
-                uint256(0),
-                abi.encodeCall(IERC7579ModuleConfig.installModule, (MODULE_TYPE_VALIDATOR, address(executor), ""))
             )
         );
     }
@@ -195,9 +215,7 @@ contract SessionCallExecutorTest {
 
     function test_grantRequiresInstalledModuleAndAccountCaller() public {
         // Not installed yet: an owner-authorized grant still fails.
-        vm.prank(entryPoint);
-        vm.expectRevert(abi.encodeWithSelector(SessionCallExecutor.ModuleNotInstalled.selector, address(account)));
-        _executeSingle(
+        _ownerExecuteReverts(
             address(executor),
             abi.encodeCall(
                 SessionCallExecutor.grantSession,
@@ -209,7 +227,8 @@ contract SessionCallExecutorTest {
                     uint48(block.timestamp + 1 hours),
                     1
                 )
-            )
+            ),
+            abi.encodeWithSelector(SessionCallExecutor.ModuleNotInstalled.selector, address(account))
         );
         _install();
         // An outsider calling directly grants only for itself, which is not an account.
@@ -338,11 +357,10 @@ contract SessionCallExecutorTest {
         uint32 maxCalls,
         bytes memory reason
     ) internal {
-        vm.prank(entryPoint);
-        vm.expectRevert(reason);
-        _executeSingle(
+        _ownerExecuteReverts(
             address(executor),
-            abi.encodeCall(SessionCallExecutor.grantSession, (agent, to, selector, validAfter, validUntil, maxCalls))
+            abi.encodeCall(SessionCallExecutor.grantSession, (agent, to, selector, validAfter, validUntil, maxCalls)),
+            reason
         );
     }
 

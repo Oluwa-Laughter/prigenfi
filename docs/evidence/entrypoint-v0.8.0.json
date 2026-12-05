@@ -1,0 +1,40 @@
+{
+  "generated": "2026-12-05",
+  "purpose": "Pinned ERC-4337 EntryPoint v0.8.0 used only by Anvil/Foundry tests. Not a deployment of PrigenFi code.",
+  "source": {
+    "repository": "https://github.com/eth-infinitism/account-abstraction",
+    "tag": "v0.8.0",
+    "commit": "4cbc06072cdc19fd60f285c5997f4f7f57a588de",
+    "artifact": "deployments/ethereum/EntryPoint.json",
+    "artifactSha256": "748850e093b42d303796797896aa986340fb336e9fcecb50bec7231876c1af30",
+    "solcInput": "deployments/ethereum/solcInputs/594e0595d5f1f4861d3b32a5f38cc32f.json",
+    "solcInputSha256": "643a705e5f78dd5de4f7d3332e4b0363c51bbc87cbb4091b338f45e067f887b2"
+  },
+  "compiler": {
+    "solc": "0.8.28+commit.7893614a",
+    "evmVersion": "cancun",
+    "viaIR": true,
+    "optimizerRuns": 1000000
+  },
+  "fixture": {
+    "path": "contracts/test/fixtures/entrypoint-v0.8.0.initcode.hex",
+    "sha256": "f4f0ca906e271f2ea25c0b48ed9f02426af212df7007f1529aab31409f1bcab0",
+    "initCodeKeccak256": "0x2a7c999e10f113d5f71f2abb9069a95091852afbd016309139559b9e47bb59dd"
+  },
+  "deployment": {
+    "create2Deployer": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+    "salt": "0x0a59dbff790c23c976a548690c27297883cc66b4c67024f9117b0238995e35e9",
+    "canonicalAddress": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
+    "openZeppelinConstant": "ERC4337Utils.ENTRYPOINT_V08 (OpenZeppelin 5.6.1)",
+    "runtimeCodeHashChain31337": "0x0a58ad57e3f8266dcc99cda79b0d3d784a4cedc4e972f33a8a2c5cecbb9e67b4",
+    "runtimeBytes": 21738,
+    "senderCreatorChain31337": "0x449ED7C3e6Fee6a97311d4b55475DF59C44AdD33"
+  },
+  "verification": [
+    "All 17 contracts/* sources embedded in the solc input are byte-identical to tag v0.8.0.",
+    "solc 0.8.28 --standard-json on the recorded input reproduces the artifact init code byte-for-byte (24175 bytes).",
+    "CREATE2(deployer, salt, keccak256(initCode)) equals the canonical address.",
+    "Deployed on a throwaway Anvil: runtime equals the compiler's deployedBytecode template outside the 352 immutable bytes; the chain-31337 runtime code hash is pinned above.",
+    "Runtime code hash on Ethereum mainnet or Sepolia was not fetched; immutables include the chain ID, so it differs by chain."
+  ]
+}

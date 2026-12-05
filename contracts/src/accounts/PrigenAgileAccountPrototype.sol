@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {ERC4337Utils} from "@openzeppelin/contracts/account/utils/draft-ERC4337Utils.sol";
+import {IEntryPoint} from "@openzeppelin/contracts/interfaces/draft-IERC4337.sol";
 import {AccountERC7579} from "@openzeppelin/contracts/account/extensions/draft-AccountERC7579.sol";
 import {AccountERC7579Hooked} from "@openzeppelin/contracts/account/extensions/draft-AccountERC7579Hooked.sol";
 import {ERC7579Utils, Mode, CallType} from "@openzeppelin/contracts/account/utils/draft-ERC7579Utils.sol";
@@ -48,6 +50,13 @@ contract PrigenAgileAccountPrototype is EIP712, ERC7739, AccountERC7579Hooked, M
         EIP712("PrigenFi Agile Account", "0.2.0")
         MultiSignerERC7913(initialSigners, initialThreshold)
     {}
+
+    /// @notice Pinned to the official ERC-4337 EntryPoint v0.8.0 (canonical CREATE2 address), whose
+    /// deployment is reproducibly verified in docs/evidence/entrypoint-v0.8.0.json. OpenZeppelin 5.6.1
+    /// defaults to v0.9; moving to it requires the same verification for a v0.9 artifact.
+    function entryPoint() public view virtual override returns (IEntryPoint) {
+        return ERC4337Utils.ENTRYPOINT_V08;
+    }
 
     function accountId() public view virtual override returns (string memory) {
         return "prigenfi.agile-account-prototype.0.2.0";
