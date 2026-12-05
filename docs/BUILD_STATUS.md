@@ -379,3 +379,10 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - `pnpm build` passed. New Anvil + redeploy, then `LOCAL_INTEGRATION=1 pnpm test:browser`: **11/11** passed, 0 skipped.
 - `python3 scripts/security-scan.py` passed within existing triage: AgentVault 2, VaultFactory 2, MockUSD 0, PrigenAccountPrototype 1, SessionCallExecutor 3, PrigenAgileAccountPrototype 0.
 - First local browser and Slither run covering the December 5 agile-account and confidential-vault commits. No code changed.
+
+## December 5, 2026 — Master A phase 2: Postgres wallet sign-in backend at `db73930`
+
+- Fresh disposable `postgres:16-alpine` container `prigenfi-pg` (127.0.0.1:5432 only). The November 29 container was renamed `prigenfi-pg-20261129` and left stopped, not deleted. `apps/web/.env.local` was regenerated (mode 600) with a new `openssl rand -hex 32` proof key that was never printed.
+- `pnpm env:check --file apps/web/.env.local`: all account and hosted-MCP entries OK, 4 expected Sepolia warnings, "No invalid or dangerous configuration found."
+- Fresh Anvil + `pnpm local:deploy`; `pnpm db:agents:migrate` passed (tables verified, chain 31337).
+- Production `next start` on 127.0.0.1:3000 with CI's per-run overrides (`PRIGENFI_APP_ORIGIN`/`AGENT_AUTH_TEST_URL=http://127.0.0.1:3000`, both hosted MCP flags `true`): `pnpm test:agent-accounts` **PASS**, `pnpm test:profile-mcp` **PASS**. Server stopped afterwards; no 64-hex values in its log.
