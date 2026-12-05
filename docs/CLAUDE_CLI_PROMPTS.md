@@ -1,12 +1,113 @@
 # Claude Code CLI prompts for local work
 
-Updated 2026-11-27. Run `claude` from the repository root on your own machine and paste one prompt per session. Every prompt assumes the guardrails below; Claude Code also loads `CLAUDE.md` and must follow `AGENTS.md`. See [LOCAL_OPERATOR_RUNBOOK.md](LOCAL_OPERATOR_RUNBOOK.md) for what you must do yourself.
+Updated 2026-12-05. Run `claude` from the repository root on your own machine and paste one prompt per session. Every prompt assumes the guardrails below; Claude Code also loads `CLAUDE.md` and must follow `AGENTS.md`. See [LOCAL_OPERATOR_RUNBOOK.md](LOCAL_OPERATOR_RUNBOOK.md) for what you must do yourself.
 
 Order: 1 → 2 → 3 can run now. 4 needs your Sepolia test wallet. 5–6 continue Milestone 2. 7 is a product slice. 8 only when you decide to host a preview. 9 → 10 are the confidential vault path (10 uses your Foundry keystore; you sign).
 
 ## Guardrails (included in every prompt)
 
 > Follow AGENTS.md and CLAUDE.md. Never ask for, read, print or store private keys, seed phrases, database passwords, provider API keys or `PRIGENFI_AUTH_PROOF_KEY`; do not `cat` `.env*` files — use `pnpm env:check --file apps/web/.env.local`, which prints status only. Never sign, broadcast to a public chain, install a module, approve tokens or deploy publicly unless I explicitly confirm that exact action in this session. No mock balances, fake success, screenshots or videos. Report exactly what ran, what failed and what was skipped; update docs/BUILD_STATUS.md and docs/NEXT_STEPS.md with evidence; commit focused changes to `main` and push only when all checks you ran pass.
+
+---
+
+## Master prompts (recommended)
+
+Instead of pasting prompts one at a time, use **two master prompts**:
+
+- **Master A, the build run, needs no wallet.** Claude works through the phases below in order. It commits and pushes after each phase that passes, and keeps going. It never signs anything, so it can run unattended.
+- **Master B, the signing session, needs you present.** It runs prompts 4 and 10. Claude prepares each step and you sign every transaction yourself.
+
+Before starting Master A:
+
+- Start Docker.
+- Export `SEPOLIA_RPC_URL`, `PRIGENFI_VENUE_PRIMARY_RPC`, `PRIGENFI_VENUE_SECONDARY_RPC` and `PRIGENFI_ASSESS_SEPOLIA_RPC` in the shell. If they are missing, the Sepolia phase is skipped and recorded.
+- Run `claude` from the repository root.
+
+Commits use your own git identity; your `attribution` setting keeps Claude off them. If the session runs out of context or stops, paste the same master prompt again. Claude resumes from `git log` and `docs/BUILD_STATUS.md`.
+
+### Master A — build run
+
+```text
+<Guardrails above>
+You are running a multi-phase build of PrigenFi. Work through the phases IN ORDER, without waiting for me between phases, unless a STOP rule below applies.
+
+Before starting:
+- Read AGENTS.md, CLAUDE.md, docs/NEXT_STEPS.md and the newest section of docs/BUILD_STATUS.md.
+- Run `git log --oneline -15`.
+- Skip any phase that BUILD_STATUS already records as done for the current main.
+
+For every phase:
+- Do the work.
+- Run the relevant checks. At minimum: pnpm typecheck, pnpm lint, pnpm format:check, forge fmt --root contracts --check, pnpm test:contracts, and LOCAL_INTEGRATION=1 pnpm test on a fresh `anvil --silent` after pnpm local:deploy. Also pnpm build and pnpm test:browser after any UI change.
+- Add a dated BUILD_STATUS section with exact commands, pass/fail counts and anything skipped. Update NEXT_STEPS.
+- Make ONE focused commit and push to main.
+- Then continue to the next phase.
+
+Commit messages are plain conventional commits with no Co-Authored-By or session lines. Never force-push. If a push is rejected, pull with --no-rebase, re-run the checks, then push again.
+
+STOP and ask me only if:
+- an action needs signing, a keystore, a private key, an approval or a public deployment;
+- a pinned hash or identity (registry snapshot, ConfidentialSwap implementation, OpenZeppelin audit baseline) changed;
+- a check fails twice after a genuine fix attempt;
+- a phase would require weakening, skipping or deleting a test.
+
+In every other case, record the problem in BUILD_STATUS and move on to the next phase.
+
+Phase 1, local verification (prompt 1):
+- Toolchain check, then install and contracts:build.
+- Confirm packages/shared/src/generated has no diff.
+- Run the full suite.
+
+Phase 2, Postgres auth backend (prompt 2):
+- Run exactly as CI does, with a disposable postgres:16-alpine container.
+- Generate .env.local with openssl and never print it.
+- Show pnpm env:check output only.
+- Run pnpm test:agent-accounts and pnpm test:profile-mcp.
+
+Phase 3, read-only Sepolia evidence (prompts 3 and 9):
+- Run pnpm env:check (status only).
+- Run pnpm verify:zama, verify:swap:source, verify:swap, verify:swap:quorum (without --write-evidence) and verify:vaults.
+- Never print RPC URLs.
+- If the RPC variables are missing, record "skipped: no RPC" and continue.
+
+Phase 4, OpenZeppelin diff review (prompt 6):
+- Diff v5.6.0 against the pinned 5.6.1, using the official GitHub repository only, for every file inherited by contracts/src/accounts/*. That includes Account, AccountERC7579, AccountERC7579Hooked, ERC7579Utils, AbstractSigner, SignerECDSA, MultiSignerERC7913, ERC7739, ERC7739Utils, EIP712, SignatureChecker, the ERC-7913 verifiers and P256.
+- Classify each change.
+- Record the result in docs/SMART_ACCOUNT_ARCHITECTURE.md, with an explicit statement that this is not an audit.
+
+Phase 5, real ERC-4337 flow on Anvil (prompt 5, extended):
+- Deploy EntryPoint v0.8 from a pinned official artifact and verify its runtime code hash.
+- Build and sign real UserOperations with unlocked Anvil accounts or Foundry test keys only.
+- Cover PrigenAgileAccountPrototype with an ECDSA signer and with a P-256 signer through ERC7913P256Verifier.
+- Replace EntryPoint impersonation in the account tests.
+- Add negative tests: wrong signer, replayed nonce, expired session, and a session targeting signer management.
+
+Phase 6, product UI (prompt 7, extended):
+- Add the owner permission preview to /agents with a disabled grant control and a plain-language reason.
+- Add a read-only "Confidential vaults" panel built from @prigenfi/shared/confidential-vaults. It shows the catalog, the risk notes, and live status only when the server has a Sepolia RPC; otherwise "unavailable", never invented values.
+- Browser tests at 320, 360, 390, 430, 768, 1024 and 1440 px, with no screenshots.
+
+When all phases are done or recorded as skipped, give me:
+- a per-phase summary (done / skipped / blocked, with the reason);
+- the commit hashes;
+- the exact owner actions still needed.
+```
+
+### Master B — signing session (you must be present)
+
+```text
+<Guardrails above>
+Run prompt 4 (Zama Sepolia confidential-token lifecycle) and then prompt 10 (first confidential vault deposit) from docs/CLAUDE_CLI_PROMPTS.md, in that order, in this one session.
+
+My test wallet is in my Foundry keystore. You never read, decrypt, export or print it. You never pass --private-key, and you never run cast send yourself. For each step:
+- print the exact command for me to run;
+- wait for the transaction hash;
+- verify the receipt read-only.
+
+Record only hashes, blocks, batch IDs and states, never balances or decrypted amounts. At the end, update docs/BUILD_STATUS.md, docs/ZAMA_INTEGRATION.md and docs/CONFIDENTIAL_VAULTS.md, run the checks, then commit and push to main.
+```
+
+The individual prompts below remain available for re-running one phase on its own.
 
 ---
 
