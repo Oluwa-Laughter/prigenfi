@@ -386,3 +386,10 @@ First full run on the owner's own machine (prompt 1 in `docs/CLAUDE_CLI_PROMPTS.
 - `pnpm env:check --file apps/web/.env.local`: all account and hosted-MCP entries OK, 4 expected Sepolia warnings, "No invalid or dangerous configuration found."
 - Fresh Anvil + `pnpm local:deploy`; `pnpm db:agents:migrate` passed (tables verified, chain 31337).
 - Production `next start` on 127.0.0.1:3000 with CI's per-run overrides (`PRIGENFI_APP_ORIGIN`/`AGENT_AUTH_TEST_URL=http://127.0.0.1:3000`, both hosted MCP flags `true`): `pnpm test:agent-accounts` **PASS**, `pnpm test:profile-mcp` **PASS**. Server stopped afterwards; no 64-hex values in its log.
+
+## December 5, 2026 — Master A phase 3: read-only Sepolia evidence — **skipped: no RPC**
+
+- `SEPOLIA_RPC_URL`, `PRIGENFI_VENUE_PRIMARY_RPC`, `PRIGENFI_VENUE_SECONDARY_RPC` and `PRIGENFI_ASSESS_SEPOLIA_RPC` were not exported in the operator shell (presence checked only; `pnpm env:check` reports the same four as warnings).
+- **Skipped:** `pnpm verify:zama`, `pnpm verify:swap`, `pnpm verify:swap:quorum`, live `pnpm verify:vaults`. Built-in public fallbacks were deliberately not used, because this phase requires the operator's own RPCs.
+- **Ran (no network):** `pnpm verify:swap:source` passed, `registry-sha256-verified`, source commit `93283992cc39`, SHA-256 `68be316c…d93b5`, unchanged from the pinned baseline, `tradingEnabled:false`. `pnpm verify:vaults --catalog-only` passed: 15 linked Sepolia vaults, 2 unlinked, same source hash.
+- To finish this phase: export the four variables (two venue RPCs from different operators) and rerun prompt 3 and prompt 9.

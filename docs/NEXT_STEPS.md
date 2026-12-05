@@ -4,7 +4,7 @@
 
 **Update (vaults):** Zama confidential vaults are a publicly documented, SDK-supported confidential venue on Sepolia (`docs/CONFIDENTIAL_VAULTS.md`). Milestone 3 now targets a confidential vault deposit → settlement → claim → redeem lifecycle first; RFQ swaps stay blocked until Zama publishes an interface. Owner: run CLI prompts 9 then 10.
 
-**Local verification (Dec 5, operator machine):** full suite incl. browser and Slither passes at `39e8847` (Master A phase 1).
+**Local verification (Dec 5, operator machine):** full suite incl. browser and Slither passes at `39e8847` (Master A phase 1). Postgres auth/MCP passes (phase 2). Read-only Sepolia refresh (phase 3) is still pending: the operator RPC variables were not set; the offline registry hash and vault catalog match the pinned baseline.
 
 Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`). Next, in order:
 
