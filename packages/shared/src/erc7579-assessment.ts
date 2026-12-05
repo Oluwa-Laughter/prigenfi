@@ -682,7 +682,7 @@ export function erc7579ReaderFromClient(client: {
   };
 }
 
-function isExecutionRevert(error: unknown): boolean {
+export function isExecutionRevert(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 8 && current; depth += 1) {
     const candidate = current as {

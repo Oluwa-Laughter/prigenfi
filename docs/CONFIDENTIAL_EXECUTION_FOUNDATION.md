@@ -2,6 +2,10 @@
 
 Updated 2026-11-12. **This is an engineering control boundary, not a live private swap product.** No real-money or autonomous confidential transactions are enabled by this milestone, and no signer, ciphertext, wallet seed, decryption key, approved order or spend token is held or exported by the verifier.
 
+## Update 2026-12-05: confidential vaults
+
+Zama's confidential ERC-4626 vaults (batchers + router, SDK-supported) are the first publicly documented confidential venue on Sepolia. See `docs/CONFIDENTIAL_VAULTS.md`. The RFQ swap below remains blocked.
+
 ## Read-only Zama ConfidentialSwap evidence
 
 Zama's pinned protocol registry identifies `CONFIDENTIAL_SWAP` at **Ethereum Sepolia (chain 11155111)**, UUPS proxy `0xab86445f72A64A99C8d248dcE004915B45C88e20`, originally listed at block 11,687,343. Its source is `infra/zama-registry/testnet.json`, pinned against an SHA-256 manifest from source revision `93283992cc39442fa9019c1474ef69331429e71a`. Do not infer mainnet RFQ pair support on testnet.

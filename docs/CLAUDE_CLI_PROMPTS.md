@@ -2,7 +2,7 @@
 
 Updated 2026-11-27. Run `claude` from the repository root on your own machine and paste one prompt per session. Every prompt assumes the guardrails below; Claude Code also loads `CLAUDE.md` and must follow `AGENTS.md`. See [LOCAL_OPERATOR_RUNBOOK.md](LOCAL_OPERATOR_RUNBOOK.md) for what you must do yourself.
 
-Order: 1 → 2 → 3 can run now. 4 needs your Sepolia test wallet. 5–6 continue Milestone 2. 7 is a product slice. 8 only when you decide to host a preview.
+Order: 1 → 2 → 3 can run now. 4 needs your Sepolia test wallet. 5–6 continue Milestone 2. 7 is a product slice. 8 only when you decide to host a preview. 9 → 10 are the confidential vault path (10 uses your Foundry keystore; you sign).
 
 ## Guardrails (included in every prompt)
 
@@ -64,4 +64,18 @@ Add an owner-facing "Agent permission preview" to the /agents workspace using @p
 ```text
 <Guardrails above>
 Prepare (do not perform) a hosted Sepolia preview of apps/web. Produce a checklist for my chosen host: build command for this pnpm workspace, root directory, Node version, the exact list of server-only env variable NAMES and which must be secrets, PRIGENFI_APP_ORIGIN for the preview domain, PRIGENFI_AUTH_CHAIN_ID=11155111, hosted MCP flags left unset, database migration order with a backup step. After I confirm I have set the variables and deployed, run pnpm env:check with the same values exported, and run the browser suite against the preview URL. Do not enable hosted MCP and do not add any mainnet configuration.
+```
+
+### 9. Read-only Sepolia check of Zama confidential vaults
+
+```text
+<Guardrails above>
+Run the read-only confidential vault check described in docs/CONFIDENTIAL_VAULTS.md; send no transactions. SEPOLIA_RPC_URL is exported in this shell (confirm with pnpm env:check, status only; never print it). Run pnpm verify:vaults --catalog-only, then pnpm verify:vaults. Report the status, block number, which vaults accept deposits, every finding, and the two unlinked registry vaults. If any vault is inconsistent, stop and report; do not change the catalog logic to make it pass. Record the sanitized summary (no RPC URL) in docs/BUILD_STATUS.md and docs/CONFIDENTIAL_VAULTS.md.
+```
+
+### 10. First Sepolia confidential vault deposit with my Foundry keystore (I sign)
+
+```text
+<Guardrails above>
+My dedicated Sepolia test wallet lives in my Foundry keystore (cast wallet list shows its name). You must never read, decrypt, export or print the keystore or its key, never pass --private-key, and never run cast send yourself: you prepare calls and I run every signing command. Goal: one small deposit into the Steakhouse Confidential Prime USDC vault via the Zama SDK vault client (docs/CONFIDENTIAL_VAULTS.md). Steps: (1) pnpm verify:vaults must report that vault as accepting deposits. (2) Using @zama-fhe/sdk/vaults as installed (3.7.1), write scripts/prepare-vault-deposit.ts that builds the vault from the pinned registry catalog (packages/shared/src/confidential-vaults.ts), joins it on its own (single vault, no group, explain the privacy trade-off) and calls prepareDeposit with the account address I give you and skipBalanceCheck:true, printing only {to, data, value} per call. I will check my cUSDCMock balance first in the app. (3) Print the exact `cast send --account <MY_KEYSTORE_NAME> --rpc-url $SEPOLIA_RPC_URL <to> <data>` lines for me to run, in order. (4) After each, ask me for the tx hash, fetch the receipt read-only, decode Joined(batchId, account, amount) and store the BatchRef (never the amount). (5) Track the batch with read-only batchState until finalized or canceled; if the keeper is late, ask me before preparing a permissionless dispatch/finalize/claim. Record hashes, blocks, batch ids and states only — never balances or decrypted amounts — in docs/BUILD_STATUS.md and docs/CONFIDENTIAL_VAULTS.md. If anything fails, stop and report the sanitized error.
 ```
