@@ -1,0 +1,57 @@
+# Agent orchestration: research → proposal → policy → owner decision → owner-signed execution
+
+This is roadmap milestone 4. It connects agent research to an explicit owner decision. **No step gives an agent execution authority**, and the last step (the owner signing a deposit in their own wallet) is not built yet.
+
+## The flow
+
+1. **Research.** The agent host uses public research tools (`market_search`, `market_pair_lookup`, `market_integrity_assess`, or the `research_*` tools of a hosted profile) and the read-only vault tools `confidential_vault_catalog` and `confidential_vault_status`. The catalog comes from the pinned, hash-checked Zama registry snapshot. Live status runs only when the server has its own `SEPOLIA_RPC_URL`. Without it the status is `unavailable`, and there is no public RPC fallback.
+2. **Proposal.** The agent calls `agent_strategy_propose` with a typed proposal (`@prigenfi/shared/strategy-proposals`):
+   - `research-only`: a market category, title, rationale, research references, expiry.
+   - `confidential-vault-deposit`: chain `11155111`, a vault id from `deriveConfidentialVaultCatalog`, the vault's confidential asset, title, rationale, research references, all four vault risk notes acknowledged, a coarse `sizingHint` (`small` ≈ up to 5% of the portfolio, `medium` ≈ up to 15%), expiry.
+   - Every research reference has a source, an https URL, an `observedAt` time and a summary.
+   - There is **no amount field**. Strict schemas reject unknown keys such as `amount`, `calldata` or `signature`. Free text that looks like a money amount, calldata, a signature or key material is also rejected (heuristic defence in depth). The owner enters an amount only at signing time, in their own browser. It is never stored server-side or sent to MCP.
+3. **Policy.** `evaluateStrategyProposal` is pure. Its inputs are the draft, the time, the pinned catalog and the live vault status. It checks:
+   - catalog membership and that the confidential asset matches the vault;
+   - chain `11155111`;
+   - expiry between five minutes and seven days;
+   - research freshness (every reference observed within 24 hours, none in the future);
+   - acknowledgement of all vault risk notes;
+   - live status: missing or unavailable → `VAULT_STATUS_UNAVAILABLE`; inconsistent → `VAULT_STATUS_INCONSISTENT`; no open deposit batch → `VAULT_NOT_ACCEPTING_DEPOSITS`;
+   - `publicFallback: true` → `PUBLIC_FALLBACK_FORBIDDEN`.
+
+   Any blocking finding refuses the proposal. Every result has `executionAllowed:false`.
+
+4. **Owner decision.**
+   - Over **local stdio**, `agent_strategy_propose` returns the evaluation as a **draft only**. Nothing is stored, because stdio has no owner identity.
+   - Over the **hosted owner-scoped endpoint** (`POST /api/mcp`, bearer key of one research profile), an acceptable proposal is stored as `pending` for the owner of that profile. The owner comes from the database row behind the key, never from tool input. Research-only proposals must use one of the profile's markets. Deposit proposals need the profile's `defi` market.
+   - The owner reviews proposals in the `/agents` inbox and approves or rejects them. `GET /api/proposals`, `GET /api/proposals/:id` and `POST /api/proposals/:id/decision` all require the live SIWE/ERC-1271 session, and writes require the exact app Origin.
+   - **Approved means only that the owner agreed.** It is not a signature, not a transaction and not permission for an agent to move funds. The UI says so, and on approval of a deposit it shows the next step: "you will sign the deposit yourself in your wallet; nothing has been sent".
+   - The owner can withdraw an approval. The agent can read the decision with `agent_proposal_status`, for its own proposals only.
+5. **Owner-signed execution (not built).** The owner would open the deposit flow, re-check live vault status, enter the amount, and sign the confidential deposit (shield/encrypt, batcher join) in their own wallet. PrigenFi does not build, request or send this transaction today.
+
+## Storage (migration 0006)
+
+- `prigenfi_strategy_proposals`: owner address and chain, agent profile, kind, validated proposal JSON, policy snapshot (findings, vault, live status at proposal time), status `pending | approved | rejected | expired | withdrawn`, expiry and decision time.
+  - `UNIQUE (agent_id, idempotency_key)`: retrying the same key with the same content replays; the same key with different content returns `IDEMPOTENCY_CONFLICT`.
+  - A check constraint refuses top-level `amount`, `calldata`, `signature` and similar keys.
+  - At most 20 live pending proposals per agent profile.
+- `prigenfi_strategy_proposal_decisions`: append-only trail (`proposed`, `approved`, `rejected`, `withdrawn` and system `expired`), with per-proposal owner idempotency keys. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE`.
+- Expiry is applied atomically on read and decision. Due `pending` or `approved` rows become `expired` and get a `system` audit row.
+
+Apply it with `pnpm db:agents:migrate`, never from a web request.
+
+## Evidence
+
+- `tests/strategy-proposals.test.ts`: schema and policy negatives (amounts, calldata, signatures, markup, http and credentialed URLs, unknown kinds, wrong chain, unknown vault, wrong asset, missing risk acknowledgements, unavailable, inconsistent or closed vault, expiry windows, stale or future research, public fallback) and the allowed owner transitions.
+- `tests/confidential-vault-status.test.ts`: there is no public RPC fallback and the URL never appears in output.
+- `tests/mcp.test.ts`: real stdio client. 14 tools; vault status unavailable without an RPC; drafts never persisted; smuggled amounts rejected; no tool output contains an amount field or calldata-like hex.
+- `pnpm test:proposals` (`scripts/verify-proposals.ts`): disposable Anvil + Postgres + `next start`. It covers two-owner isolation for the API and MCP, unauthenticated and cross-origin refusals, idempotent create and decide, conflicts, scope denial, policy refusals, deposit refused without live status, approve, replay, withdraw, reject and expire with the audit trail, the pending cap, database guards (append-only trail, no amount keys) and key revocation.
+  - The deposit approval path uses a **labelled fixture** vault status as input to the pure policy, because the disposable server has no Sepolia RPC. That is not a Sepolia observation.
+- `tests/browser/proposals-inbox.spec.ts`: 320 to 1440 px, signed out and signed in (approve a deposit, reject research), no overflow, no amount input, and no wallet signing request. No screenshots.
+
+## Still missing
+
+- The owner-signed deposit flow itself: shield or encrypt, the batcher join and claim, a fresh live vault check at signing time, and the owner entering the amount in the browser.
+- A live Sepolia vault status in these runs. Deposit proposals through the hosted endpoint are refused until the operator configures `SEPOLIA_RPC_URL`.
+- OAuth 2.1 for hosted MCP (still a service-token preview), notifications to the owner, and proposal history beyond the latest 100.
+- Durable execution, settlement tracking, accounting and any agent execution authority (milestones 5 and later).
