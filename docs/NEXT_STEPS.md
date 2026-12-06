@@ -12,11 +12,15 @@ Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`
 2. **Account-wide policy hook**: deny forbidden selectors and self-targeting for every executor, not only `SessionCallExecutor`.
 3. **Guardian recovery with a time delay** and a deterministic factory; then independent review of `contracts/src/accounts/*` (owner action).
 4. **Milestone 3 (owner-blocked):** Zama Sepolia lifecycle with the test wallet; ConfidentialSwap RFQ ABI and pairs from Zama.
-5. **Milestone 4:** research → proposal → policy → explicit owner approval → session grant, end to end on Anvil. The `/agents` owner permission preview (disabled grant control) and the read-only Confidential vaults panel shipped 2026-12-05. Live vault status on a deployment needs the operator to set a server-side `SEPOLIA_RPC_URL`; without it the panel reports "unavailable".
+5. **Milestone 4 (in progress):** typed proposals, policy, migration 0006, `/api/proposals`, the `/agents` inbox and four MCP tools merged 2026-12-06 (`docs/AGENT_ORCHESTRATION.md`). Remaining:
+   - the owner-signed deposit itself (SDK `prepareDeposit`, signed in the owner's wallet);
+   - a place on the append-only trail for owner-supplied tx-hash evidence (Master B phase S3);
+   - the live Sepolia deposit-proposal path end to end, which so far has run only with a labelled fixture vault status in a disposable database.
 6. ~~**Evidence-writing scripts**~~ done 2026-12-06: `verify:zama` and `verify:swap` write only with `--write-evidence` and merge with history (`scripts/lib/evidence.ts`).
 7. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.
 8. **Post-quantum track (continuous):** re-review `CRYPTO_INVENTORY` at each Zama/OZ/Ethereum upgrade; ask Zama about input-proof and KMS signer post-quantum plans; evaluate a reviewed ML-DSA/FN-DSA ERC-7913 verifier when one exists.
 9. **Faster Sepolia RPC for the web server (owner):** the configured provider averages ~2 s per call, so a cold `/agents` live vault check takes 30–60 s (deadline 60 s, then "unavailable: RPC_TIMEOUT"). A faster provider, or a Multicall3-based reader, would fix this. JSON-RPC batching was tried and timed out on this provider.
+10. **Re-runnable account tests:** `pnpm test:agent-accounts` fails on a database that already holds an earlier run's profiles for the fixed Anvil owners (seen 2026-12-06), and repeated runs can hit the sign-in rate limit (HTTP 429). CI is unaffected because it always uses a fresh database. Make the script clean up after itself or use per-run owners.
 
 ## Previous priority order — November 27, 2026
 
