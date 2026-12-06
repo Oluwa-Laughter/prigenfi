@@ -17,7 +17,9 @@
     "./session-permission": "./src/session-permission.ts",
     "./crypto-inventory": "./src/crypto-inventory.ts",
     "./confidential-vaults": "./src/confidential-vaults.ts",
-    "./confidential-vault-pinned": "./src/confidential-vault-pinned.ts"
+    "./confidential-vault-pinned": "./src/confidential-vault-pinned.ts",
+    "./confidential-vault-status": "./src/confidential-vault-status.ts",
+    "./strategy-proposals": "./src/strategy-proposals.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
