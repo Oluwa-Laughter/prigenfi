@@ -69,6 +69,7 @@ export async function POST(req: Request, context: Context) {
         endpoint: agentAccountsConfig().origin + "/api/mcp",
         tokenEnvironmentVariable: "PRIGENFI_MCP_TOKEN",
         permission: "public-market-research-only",
+        proposals: "pending-for-owner-review-only",
         executionAllowed: false,
         warning:
           "Keep token confidential. It is shown once, is never a wallet signature and cannot authorize transactions.",

@@ -25,6 +25,22 @@ import {
   sessionPermissionRequestSchema,
 } from "@prigenfi/shared/session-permission";
 import {
+  cachedConfidentialVaultStatusReader,
+  type ConfidentialVaultLiveCheck,
+  confidentialVaultCatalogView,
+  confidentialVaultStatusView,
+  vaultStatusForPolicy,
+} from "@prigenfi/shared/confidential-vault-status";
+import {
+  PINNED_CONFIDENTIAL_VAULT_CATALOG,
+  PINNED_CONFIDENTIAL_VAULT_SOURCE,
+} from "@prigenfi/shared/confidential-vault-pinned";
+import {
+  evaluateStrategyProposal,
+  proposalStatusQuerySchema,
+  strategyProposalSubmissionSchema,
+} from "@prigenfi/shared/strategy-proposals";
+import {
   marketSearchSchema,
   marketPairLookupSchema,
   marketNetworkSchema,
@@ -32,7 +48,30 @@ import {
   inspectPublicMarketPair,
 } from "@prigenfi/shared/market-research";
 
-export function createMcpServer(client?: PrigenFiClient) {
+export type McpServerOptions = {
+  /**
+   * Server-side Sepolia RPC for read-only vault status, read per call and
+   * never returned. Defaults to the operator's SEPOLIA_RPC_URL. Unset means
+   * "unavailable"; there is no public fallback.
+   */
+  sepoliaRpcUrl?: () => string | undefined;
+  /** Test seam: replaces the live vault reader. */
+  readVaultStatus?: () => Promise<ConfidentialVaultLiveCheck>;
+};
+
+export const vaultStatusInputSchema = z
+  .object({
+    vaultId: z
+      .string()
+      .regex(/^[a-z0-9_]{2,64}$/)
+      .optional(),
+  })
+  .strict();
+
+export function createMcpServer(
+  client?: PrigenFiClient,
+  options: McpServerOptions = {},
+) {
   const server = new McpServer(
     { name: "prigenfi", version: "0.1.0" },
     {
@@ -361,6 +400,107 @@ export function createMcpServer(client?: PrigenFiClient) {
         }),
     );
   }
+  // Read-only confidential vault catalog and live status (Zama Sepolia).
+  const readVaultStatus =
+    options.readVaultStatus ??
+    cachedConfidentialVaultStatusReader(
+      PINNED_CONFIDENTIAL_VAULT_CATALOG,
+      options.sepoliaRpcUrl ?? (() => process.env.SEPOLIA_RPC_URL),
+    );
+  read(
+    "confidential_vault_catalog",
+    "List Zama confidential ERC-4626 vaults on Sepolia from the pinned, hash-checked Zama registry snapshot: vault ids, confidential asset and share symbols, risk notes. Read-only; deposits are disabled and nothing is signed.",
+    () =>
+      confidentialVaultCatalogView(
+        PINNED_CONFIDENTIAL_VAULT_CATALOG,
+        PINNED_CONFIDENTIAL_VAULT_SOURCE,
+      ),
+  );
+  server.registerTool(
+    "confidential_vault_status",
+    {
+      description:
+        "Read live, block-pinned status of the pinned Sepolia confidential vaults (identity checks and whether a deposit batch is open). Runs only when this server has its own Sepolia RPC configured; otherwise reports unavailable. There is no public fallback. Never deposits, signs or returns the RPC endpoint.",
+      inputSchema: vaultStatusInputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    },
+    (input) =>
+      safe(async () =>
+        confidentialVaultStatusView(
+          PINNED_CONFIDENTIAL_VAULT_CATALOG,
+          await readVaultStatus(),
+          input.vaultId,
+        ),
+      ),
+  );
+  // Proposals are typed requests for the OWNER's agreement. Over local stdio
+  // there is no owner identity, so nothing is ever persisted here.
+  server.registerTool(
+    "agent_strategy_propose",
+    {
+      description:
+        "Validate a typed strategy proposal (research-only, or a confidential vault deposit with a coarse small/medium sizing hint) against PrigenFi policy: catalog membership, live vault status, Sepolia chain, expiry, research freshness and no public fallback. Over local stdio this returns a draft only and creates nothing; a pending proposal for the owner is created only through the owner's authenticated hosted MCP profile. Never accepts amounts, calldata or signatures; executionAllowed is always false.",
+      inputSchema: strategyProposalSubmissionSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: true,
+      },
+    },
+    (input) =>
+      safe(async () => {
+        const vaultStatus =
+          input.proposal.kind === "confidential-vault-deposit"
+            ? vaultStatusForPolicy(
+                await readVaultStatus(),
+                input.proposal.vaultId,
+              )
+            : null;
+        const { proposal, ...evaluation } = evaluateStrategyProposal(
+          input.proposal,
+          {
+            nowSeconds: Math.floor(Date.now() / 1000),
+            catalog: PINNED_CONFIDENTIAL_VAULT_CATALOG,
+            vaultStatus,
+          },
+        ) as ReturnType<typeof evaluateStrategyProposal> & {
+          proposal?: { title: string };
+        };
+        return {
+          mode: "local-draft-only",
+          proposalCreated: false,
+          persisted: false,
+          title: proposal?.title ?? null,
+          ...evaluation,
+          howToSubmit:
+            "Local stdio never creates proposals. To place this in the owner's inbox, call agent_strategy_propose through the owner's authenticated hosted PrigenFi MCP profile connection.",
+        };
+      }),
+  );
+  server.registerTool(
+    "agent_proposal_status",
+    {
+      description:
+        "Read the owner's decision on a proposal this agent submitted through the authenticated hosted MCP profile. Local stdio has no proposal store and reports unavailable. Approved means only that the owner agreed; it is never a signature or execution.",
+      inputSchema: proposalStatusQuerySchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    },
+    () =>
+      result({
+        available: false,
+        reason: "LOCAL_STDIO_HAS_NO_PROPOSAL_STORE",
+        executionAllowed: false,
+        walletAuthorization: "none",
+      }),
+  );
   server.registerTool(
     "agent_execution_status",
     {

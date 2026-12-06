@@ -14,7 +14,18 @@ const names = [
   "market_search",
   "market_pair_lookup",
   "market_integrity_assess",
+  "confidential_vault_catalog",
+  "confidential_vault_status",
+  "agent_strategy_propose",
+  "agent_proposal_status",
 ];
+// No tool output may carry an amount field or calldata-like hex.
+function expectNoAmountOrCalldata(text: string) {
+  expect(text).not.toMatch(
+    /"(amount|amounts|calldata|callData|data|value)"\s*:/,
+  );
+  expect(text).not.toMatch(/0x[0-9a-fA-F]{41,}/);
+}
 it("external stdio client discovers tools and reads permitted metadata", async () => {
   const transport = new StdioClientTransport({
     command: "pnpm",
@@ -191,6 +202,149 @@ it("external stdio client discovers tools and reads permitted metadata", async (
       arguments: {},
     });
     expect(JSON.stringify(quote)).toContain("NO_VERIFIED_TRADING_VENUE");
+    const catalog = await client.callTool({
+      name: "confidential_vault_catalog",
+      arguments: {},
+    });
+    const catalogText = (catalog.content as { text: string }[])[0].text;
+    const catalogResult = JSON.parse(catalogText);
+    expect(catalogResult.chainId).toBe(11155111);
+    expect(catalogResult.vaults).toHaveLength(15);
+    expect(catalogResult.depositsEnabled).toBe(false);
+    expect(catalogResult.executionAllowed).toBe(false);
+    expect(catalogText).not.toContain("://rpc");
+    expectNoAmountOrCalldata(catalogText);
+    const firstVault = catalogResult.vaults[0] as {
+      id: string;
+      confidentialAsset: string;
+    };
+    // The child process gets no SEPOLIA_RPC_URL: status is unavailable, never
+    // read from a public fallback.
+    const status = await client.callTool({
+      name: "confidential_vault_status",
+      arguments: { vaultId: firstVault.id },
+    });
+    const statusText = (status.content as { text: string }[])[0].text;
+    const statusResult = JSON.parse(statusText);
+    expect(statusResult.status).toBe("unavailable");
+    expect(statusResult.reason).toBe("SERVER_RPC_NOT_CONFIGURED");
+    expect(statusResult.publicFallback).toBe(false);
+    expect(statusResult.vaults).toHaveLength(1);
+    expect(statusResult.vaults[0].acceptsDeposits).toBe(false);
+    expectNoAmountOrCalldata(statusText);
+    const now = Math.floor(Date.now() / 1000);
+    const reference = {
+      source: "Zama protocol registry",
+      url: "https://github.com/zama-ai/protocol-registry",
+      observedAt: new Date((now - 300) * 1000).toISOString(),
+      summary: "Vault is listed with deposit and redeem batchers on Sepolia.",
+    };
+    const researchDraft = {
+      kind: "research-only",
+      market: "stablecoins",
+      title: "Watch confidential stablecoin vaults",
+      rationale:
+        "Track keeper settlement of confidential stablecoin vault batches before proposing any deposit.",
+      researchReferences: [reference],
+      expiresAt: now + 3600,
+      publicFallback: false,
+    };
+    const drafted = await client.callTool({
+      name: "agent_strategy_propose",
+      arguments: {
+        idempotencyKey: "00000000-0000-4000-8000-0000000000b1",
+        proposal: researchDraft,
+      },
+    });
+    const draftText = (drafted.content as { text: string }[])[0].text;
+    const draftResult = JSON.parse(draftText);
+    expect(draftResult.mode).toBe("local-draft-only");
+    expect(draftResult.proposalCreated).toBe(false);
+    expect(draftResult.persisted).toBe(false);
+    expect(draftResult.acceptable).toBe(true);
+    expect(draftResult.executionAllowed).toBe(false);
+    expectNoAmountOrCalldata(draftText);
+    const depositDraft = await client.callTool({
+      name: "agent_strategy_propose",
+      arguments: {
+        idempotencyKey: "00000000-0000-4000-8000-0000000000b2",
+        proposal: {
+          kind: "confidential-vault-deposit",
+          chainId: 11155111,
+          vaultId: firstVault.id,
+          confidentialAsset: firstVault.confidentialAsset,
+          riskNotesAcknowledged: [
+            "KEEPER_DEPENDENT_SETTLEMENT",
+            "OPERATOR_PAUSABLE_BATCHERS",
+            "THIRD_PARTY_CURATED_YIELD",
+            "TESTNET_ONLY",
+          ],
+          sizingHint: "small",
+          title: "Park idle confidential stablecoins",
+          rationale:
+            "The owner keeps idle confidential stablecoins and this vault accepts the same asset.",
+          researchReferences: [reference],
+          expiresAt: now + 3600,
+          publicFallback: false,
+        },
+      },
+    });
+    const depositText = (depositDraft.content as { text: string }[])[0].text;
+    const depositResult = JSON.parse(depositText);
+    expect(depositResult.acceptable).toBe(false);
+    expect(
+      depositResult.findings.map((f: { code: string }) => f.code),
+    ).toContain("VAULT_STATUS_UNAVAILABLE");
+    expect(depositResult.ownerNextStep).toContain(
+      "you will sign the deposit yourself in your wallet; nothing has been sent",
+    );
+    expectNoAmountOrCalldata(depositText);
+    for (const smuggled of [
+      { ...researchDraft, amount: "1000000" },
+      { ...researchDraft, calldata: "0xdeadbeef" },
+      { ...researchDraft, publicFallback: "yes" },
+    ]) {
+      const refused = await client
+        .callTool({
+          name: "agent_strategy_propose",
+          arguments: {
+            idempotencyKey: "00000000-0000-4000-8000-0000000000b3",
+            proposal: smuggled,
+          },
+        })
+        .catch((error: unknown) => ({ isError: true, error }));
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused)).not.toContain("1000000");
+    }
+    const fallback = await client.callTool({
+      name: "agent_strategy_propose",
+      arguments: {
+        idempotencyKey: "00000000-0000-4000-8000-0000000000b4",
+        proposal: { ...researchDraft, publicFallback: true },
+      },
+    });
+    expect(
+      JSON.parse((fallback.content as { text: string }[])[0].text).findings.map(
+        (f: { code: string }) => f.code,
+      ),
+    ).toContain("PUBLIC_FALLBACK_FORBIDDEN");
+    const proposalStatus = await client.callTool({
+      name: "agent_proposal_status",
+      arguments: { proposalId: "00000000-0000-4000-8000-0000000000b1" },
+    });
+    const proposalStatusResult = JSON.parse(
+      (proposalStatus.content as { text: string }[])[0].text,
+    );
+    expect(proposalStatusResult.available).toBe(false);
+    expect(proposalStatusResult.executionAllowed).toBe(false);
+    // No tool name suggests signing, calldata or execution.
+    expect(
+      (await client.listTools()).tools.filter((tool) =>
+        /(?:sign|calldata|execute|approve|transfer|deposit|withdraw)/.test(
+          tool.name,
+        ),
+      ),
+    ).toEqual([]);
     const invalidNetwork = await client
       .callTool({
         name: "market_search",

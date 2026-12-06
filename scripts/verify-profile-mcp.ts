@@ -19,7 +19,7 @@ if (
   );
 const wallet = createWalletClient({
   chain: foundry,
-  transport: http("http://127.0.0.1:8545"),
+  transport: http(process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545"),
 });
 const accounts = await wallet.getAddresses();
 if (accounts.length < 5) throw new Error("Five local Anvil wallets needed");
@@ -109,6 +109,7 @@ const first = await api(keyPath, "POST", undefined, cookie);
 assert.equal(first.status, 201);
 assert.equal(first.value.executionAllowed, false);
 assert.equal(first.value.permission, "public-market-research-only");
+assert.equal(first.value.proposals, "pending-for-owner-review-only");
 assert.match(first.value.bearerToken as string, /^prf_[0-9a-f]{64}$/);
 const token = first.value.bearerToken as string;
 assert.equal(await (await rpc("prf_" + "0".repeat(64))).status, 401);
@@ -136,6 +137,10 @@ try {
       "research_pair_lookup",
       "research_market_integrity_check",
       "agent_execution_status",
+      "confidential_vault_catalog",
+      "confidential_vault_status",
+      "agent_strategy_propose",
+      "agent_proposal_status",
     ].sort(),
   );
   assert.ok(
