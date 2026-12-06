@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PINNED_CONFIDENTIAL_VAULT_CATALOG as catalog } from "../packages/shared/src/confidential-vault-pinned";
+import { VaultCatalogTimeout } from "../packages/shared/src/confidential-vaults";
 import {
   cachedConfidentialVaultStatusReader,
   type ConfidentialVaultLiveCheck,
@@ -57,6 +58,29 @@ describe("shared confidential vault live status", () => {
     });
     expect(live).toEqual({ status: "unavailable", reason: "WRONG_CHAIN" });
     expect(reads).toBe(0);
+  });
+
+  it("uses the bounded catalog assessor and never returns a partial verdict", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const live = runConfidentialVaultLiveCheck(
+      catalog,
+      {
+        getChainId: async () => 11155111,
+        getBlockNumber: async () => 5n,
+        // Every code read hangs: the deadline must fire.
+        getCode: () => {
+          inFlight += 1;
+          peak = Math.max(peak, inFlight);
+          return new Promise(() => {});
+        },
+        call: () => new Promise(() => {}),
+      },
+      { concurrency: 3, deadlineMs: 50 },
+    );
+    await expect(live).rejects.toBeInstanceOf(VaultCatalogTimeout);
+    // Router read plus at most three vaults in flight.
+    expect(peak).toBeLessThanOrEqual(4);
   });
 
   it("an unavailable check never reports open deposits", () => {

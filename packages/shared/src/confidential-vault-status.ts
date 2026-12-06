@@ -1,12 +1,13 @@
 import { type Address, createPublicClient, type Hex, http } from "viem";
 import { sepolia } from "viem/chains";
 import {
-  assessConfidentialVault,
+  assessConfidentialVaultCatalog,
   CONFIDENTIAL_VAULT_CHAIN_ID,
   CONFIDENTIAL_VAULT_RISK_NOTES,
   type ConfidentialVaultAssessment,
   type ConfidentialVaultCatalog,
   confidentialVaultReaderFromClient,
+  VaultCatalogTimeout,
 } from "./confidential-vaults";
 
 /**
@@ -24,6 +25,7 @@ export type ConfidentialVaultUnavailableReason =
   | "SERVER_RPC_NOT_CONFIGURED"
   | "SERVER_RPC_INVALID"
   | "RPC_UNAVAILABLE"
+  | "RPC_TIMEOUT"
   | "WRONG_CHAIN";
 
 export type ConfidentialVaultLiveCheck =
@@ -63,42 +65,49 @@ export function confidentialVaultRpcProblem(
   }
 }
 
-/** Assess every catalog vault at one pinned block. Throws on transport failure. */
+/** Same bounds as `GET /api/confidential-vaults`. */
+export const VAULT_LIVE_CHECK_LIMITS = { concurrency: 8, deadlineMs: 60_000 };
+
+/**
+ * Assess every catalog vault at one pinned block through the shared
+ * bounded-concurrency `assessConfidentialVaultCatalog`. Throws on transport
+ * failure and `VaultCatalogTimeout` past the deadline (never a partial result).
+ */
 export async function runConfidentialVaultLiveCheck(
   catalog: ConfidentialVaultCatalog,
   client: ConfidentialVaultStatusClient,
-  now: () => Date = () => new Date(),
+  options: {
+    now?: () => Date;
+    concurrency?: number;
+    deadlineMs?: number;
+  } = {},
 ): Promise<ConfidentialVaultLiveCheck> {
   if ((await client.getChainId()) !== CONFIDENTIAL_VAULT_CHAIN_ID)
     return { status: "unavailable", reason: "WRONG_CHAIN" };
   const blockNumber = await client.getBlockNumber();
   const reader = confidentialVaultReaderFromClient(client, blockNumber);
-  const routerHasCode = await reader.hasCode(catalog.router);
-  const results: ConfidentialVaultAssessment[] = [];
-  for (const vault of catalog.vaults)
-    results.push(await assessConfidentialVault(reader, vault));
+  const assessed = await assessConfidentialVaultCatalog(reader, catalog, {
+    concurrency: options.concurrency ?? VAULT_LIVE_CHECK_LIMITS.concurrency,
+    deadlineMs: options.deadlineMs ?? VAULT_LIVE_CHECK_LIMITS.deadlineMs,
+  });
   return {
-    status:
-      !routerHasCode || results.some((r) => r.status === "inconsistent")
-        ? "inconsistent"
-        : results.some((r) => r.status === "unavailable")
-          ? "unavailable"
-          : "consistent",
+    status: assessed.status,
     blockNumber: blockNumber.toString(),
-    routerHasCode,
-    results,
-    checkedAt: now().toISOString(),
+    routerHasCode: assessed.routerHasCode,
+    results: assessed.results,
+    checkedAt: (options.now ?? (() => new Date()))().toISOString(),
   };
 }
 
 /**
- * Validate the RPC setting, then run the live check. Any transport failure is
- * reported as `RPC_UNAVAILABLE` without the URL or exception text.
+ * Validate the RPC setting, then run the live check. A deadline overrun is
+ * `RPC_TIMEOUT`; any other transport failure is `RPC_UNAVAILABLE`. Neither
+ * carries the URL or exception text.
  */
 export async function readConfidentialVaultLiveStatus(
   catalog: ConfidentialVaultCatalog,
   rpcUrl: string | undefined,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; deadlineMs?: number } = {},
 ): Promise<ConfidentialVaultLiveCheck> {
   const problem = confidentialVaultRpcProblem(rpcUrl);
   if (problem !== null || rpcUrl === undefined)
@@ -114,9 +123,17 @@ export async function readConfidentialVaultLiveStatus(
         retryCount: 1,
       }),
     });
-    return await runConfidentialVaultLiveCheck(catalog, client);
-  } catch {
-    return { status: "unavailable", reason: "RPC_UNAVAILABLE" };
+    return await runConfidentialVaultLiveCheck(catalog, client, {
+      deadlineMs: options.deadlineMs,
+    });
+  } catch (error) {
+    return {
+      status: "unavailable",
+      reason:
+        error instanceof VaultCatalogTimeout
+          ? "RPC_TIMEOUT"
+          : "RPC_UNAVAILABLE",
+    };
   }
 }
 
