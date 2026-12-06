@@ -33,7 +33,8 @@
     "agent:connect": "tsx scripts/agent-connect.ts",
     "db:agents:migrate": "tsx scripts/migrate-agent-accounts.ts",
     "test:agent-accounts": "tsx scripts/verify-agent-accounts.ts",
-    "test:profile-mcp": "tsx scripts/verify-profile-mcp.ts"
+    "test:profile-mcp": "tsx scripts/verify-profile-mcp.ts",
+    "test:proposals": "tsx scripts/verify-proposals.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

@@ -1,0 +1,368 @@
+import { createHash } from "node:crypto";
+import { PINNED_CONFIDENTIAL_VAULT_CATALOG } from "@prigenfi/shared/confidential-vault-pinned";
+import type { ConfidentialVaultStatusForPolicy } from "@prigenfi/shared/confidential-vault-status";
+import {
+  APPROVAL_MEANING,
+  evaluateStrategyProposal,
+  nextProposalStatus,
+  OWNER_NEXT_STEP,
+  ownerDecisionSchema,
+  type ProposalKind,
+  type ProposalStatus,
+  type StrategyProposalDraft,
+  strategyProposalSubmissionSchema,
+} from "@prigenfi/shared/strategy-proposals";
+import { agentDb } from "./db";
+
+/**
+ * Durable, owner-scoped strategy proposals (migration 0006).
+ *
+ * Agents create PENDING proposals only through the authenticated hosted MCP
+ * endpoint, scoped to their own research profile. Owners list and decide them
+ * through `/api/proposals` with a live SIWE/ERC-1271 session. "approved" means
+ * only that the owner agreed: nothing is signed, sent or executed here, and no
+ * amount is ever stored. Every decision is appended to an append-only trail.
+ *
+ * This module never imports `next/*`, so the integration scripts can use it
+ * against a disposable database.
+ */
+
+export type ProposalOwner = { address: string; chainId: number };
+export type ProposalAgent = {
+  agentId: string;
+  ownerAddress: string;
+  chainId: number;
+  allowedMarkets: string[];
+};
+
+export const MAX_PENDING_PROPOSALS_PER_AGENT = 20;
+const DEPOSIT_MARKET = "defi";
+
+type ProposalRow = {
+  id: string;
+  agent_id: string;
+  agent_label: string;
+  kind: ProposalKind;
+  proposal: StrategyProposalDraft;
+  policy: StoredPolicy;
+  status: ProposalStatus;
+  request_hash: string;
+  created_at: Date;
+  expires_at: Date;
+  decided_at: Date | null;
+};
+type DecisionRow = {
+  actor: "agent" | "owner" | "system";
+  action: string;
+  from_status: ProposalStatus | null;
+  to_status: ProposalStatus;
+  created_at: Date;
+};
+type StoredPolicy = {
+  findings: { code: string; severity: string; detail: string }[];
+  vault: { id: string; name: string; confidentialAsset: string } | null;
+  vaultStatus: ConfidentialVaultStatusForPolicy | null;
+  riskNotes: string[];
+  evaluatedAt: string;
+};
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`,
+      )
+      .join(",")}}`;
+  return JSON.stringify(value);
+}
+const hash = (value: unknown) =>
+  createHash("sha256").update(canonical(value)).digest("hex");
+
+function ownerRecord(row: ProposalRow, decisions?: DecisionRow[]) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    title: row.proposal.title,
+    agent: { id: row.agent_id, label: row.agent_label },
+    proposal: row.proposal,
+    policy: {
+      findings: row.policy.findings,
+      vault: row.policy.vault,
+      vaultStatus: row.policy.vaultStatus,
+      riskNotes: row.policy.riskNotes,
+      evaluatedAt: row.policy.evaluatedAt,
+    },
+    createdAt: row.created_at.toISOString(),
+    expiresAt: row.expires_at.toISOString(),
+    decidedAt: row.decided_at?.toISOString() ?? null,
+    approvalMeaning: APPROVAL_MEANING,
+    ownerNextStep: OWNER_NEXT_STEP[row.kind],
+    executionAllowed: false as const,
+    signatureRequested: false as const,
+    ...(decisions
+      ? {
+          decisions: decisions.map((d) => ({
+            actor: d.actor,
+            action: d.action,
+            fromStatus: d.from_status,
+            toStatus: d.to_status,
+            at: d.created_at.toISOString(),
+          })),
+        }
+      : {}),
+  };
+}
+export type OwnerProposalRecord = ReturnType<typeof ownerRecord>;
+
+/** Status as the proposing agent may see it: no owner identity, no trail. */
+function agentRecord(row: Omit<ProposalRow, "agent_label">) {
+  return {
+    proposalId: row.id,
+    kind: row.kind,
+    status: row.status,
+    title: row.proposal.title,
+    createdAt: row.created_at.toISOString(),
+    expiresAt: row.expires_at.toISOString(),
+    decidedAt: row.decided_at?.toISOString() ?? null,
+    approvalMeaning: APPROVAL_MEANING,
+    executionAllowed: false as const,
+    walletAuthorization: "none" as const,
+  };
+}
+
+// A transaction handle is a full Sql handle bound to one connection.
+type Sql = ReturnType<typeof agentDb>;
+
+/** Atomically expire due pending/approved proposals of one owner, with audit rows. */
+async function expireDue(tx: Sql, owner: ProposalOwner) {
+  await tx`
+    WITH due AS (
+      SELECT id,status FROM prigenfi_strategy_proposals
+      WHERE owner_address=${owner.address} AND account_chain_id=${owner.chainId}
+        AND status IN ('pending','approved') AND expires_at<=now()
+      FOR UPDATE
+    ), changed AS (
+      UPDATE prigenfi_strategy_proposals p SET status='expired',decided_at=now()
+      FROM due WHERE p.id=due.id RETURNING p.id, due.status AS from_status
+    )
+    INSERT INTO prigenfi_strategy_proposal_decisions
+      (proposal_id,actor,action,from_status,to_status)
+    SELECT id,'system','expired',from_status,'expired' FROM changed`;
+}
+const ownerLock = (owner: ProposalOwner) =>
+  `${owner.address}:${owner.chainId}:proposals`;
+
+export type CreateProposalResult =
+  | { status: "invalid"; evaluation: unknown }
+  | { status: "scope_denied" }
+  | { status: "refused"; evaluation: unknown }
+  | { status: "conflict" }
+  | { status: "full" }
+  | {
+      status: "created" | "existing";
+      proposal: ReturnType<typeof agentRecord>;
+      evaluation: unknown;
+    };
+
+/**
+ * Validate, evaluate and persist an agent proposal as PENDING for the owner
+ * of the agent's profile. The owner identity always comes from the database
+ * profile behind the bearer key, never from the request.
+ */
+export async function createAgentProposal(
+  agent: ProposalAgent,
+  input: unknown,
+  options: {
+    vaultStatus?: ConfidentialVaultStatusForPolicy | null;
+    nowSeconds?: number;
+  } = {},
+): Promise<CreateProposalResult> {
+  const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const parsed = strategyProposalSubmissionSchema.safeParse(input);
+  const raw =
+    input && typeof input === "object" && "proposal" in input
+      ? (input as { proposal: unknown }).proposal
+      : undefined;
+  const evaluation = evaluateStrategyProposal(
+    parsed.success ? parsed.data.proposal : raw,
+    {
+      nowSeconds,
+      catalog: PINNED_CONFIDENTIAL_VAULT_CATALOG,
+      vaultStatus: options.vaultStatus ?? null,
+    },
+  );
+  if (!parsed.success || !evaluation.valid)
+    return { status: "invalid", evaluation };
+  const draft = evaluation.proposal;
+  const market = draft.kind === "research-only" ? draft.market : DEPOSIT_MARKET;
+  if (!agent.allowedMarkets.includes(market)) return { status: "scope_denied" };
+  if (!evaluation.acceptable) return { status: "refused", evaluation };
+
+  const requestHash = hash(draft);
+  const policy: StoredPolicy = {
+    findings: evaluation.findings,
+    vault: evaluation.vault,
+    vaultStatus: evaluation.vaultStatus,
+    riskNotes: evaluation.riskNotes,
+    evaluatedAt: new Date(nowSeconds * 1000).toISOString(),
+  };
+  const owner = { address: agent.ownerAddress, chainId: agent.chainId };
+  const sql = agentDb();
+  return sql.begin(async (tx): Promise<CreateProposalResult> => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
+    const existing = await tx<Omit<ProposalRow, "agent_label">[]>`
+      SELECT id,agent_id,kind,proposal,policy,status,request_hash,created_at,expires_at,decided_at
+      FROM prigenfi_strategy_proposals
+      WHERE agent_id=${agent.agentId} AND idempotency_key=${parsed.data.idempotencyKey}`;
+    if (existing.length)
+      return existing[0].request_hash === requestHash
+        ? {
+            status: "existing",
+            proposal: agentRecord(existing[0]),
+            evaluation,
+          }
+        : { status: "conflict" };
+    const pending = await tx<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM prigenfi_strategy_proposals
+      WHERE agent_id=${agent.agentId} AND status='pending' AND expires_at>now()`;
+    if (pending[0].count >= MAX_PENDING_PROPOSALS_PER_AGENT)
+      return { status: "full" };
+    const rows = await tx<Omit<ProposalRow, "agent_label">[]>`
+      INSERT INTO prigenfi_strategy_proposals
+        (owner_address,account_chain_id,agent_id,idempotency_key,request_hash,
+         kind,proposal,policy,expires_at)
+      VALUES (${owner.address},${owner.chainId},${agent.agentId},
+        ${parsed.data.idempotencyKey},${requestHash},${draft.kind},
+        ${tx.json(draft as never)},${tx.json(policy as never)},
+        to_timestamp(${draft.expiresAt}))
+      RETURNING id,agent_id,kind,proposal,policy,status,request_hash,created_at,expires_at,decided_at`;
+    await tx`INSERT INTO prigenfi_strategy_proposal_decisions
+      (proposal_id,actor,action,from_status,to_status,idempotency_key)
+      VALUES (${rows[0].id},'agent','proposed',NULL,'pending',${parsed.data.idempotencyKey})`;
+    return { status: "created", proposal: agentRecord(rows[0]), evaluation };
+  });
+}
+
+/** The proposing agent's own view of one of ITS proposals. */
+export async function agentProposalStatus(
+  agent: ProposalAgent,
+  proposalId: string,
+) {
+  const sql = agentDb();
+  return sql.begin(async (tx) => {
+    await expireDue(tx, {
+      address: agent.ownerAddress,
+      chainId: agent.chainId,
+    });
+    const rows = await tx<Omit<ProposalRow, "agent_label">[]>`
+      SELECT id,agent_id,kind,proposal,policy,status,request_hash,created_at,expires_at,decided_at
+      FROM prigenfi_strategy_proposals
+      WHERE id=${proposalId} AND agent_id=${agent.agentId}
+        AND owner_address=${agent.ownerAddress} AND account_chain_id=${agent.chainId}`;
+    return rows.length ? agentRecord(rows[0]) : null;
+  });
+}
+
+const selectOwnerRows = `
+  SELECT p.id,p.agent_id,a.label AS agent_label,p.kind,p.proposal,p.policy,p.status,
+    p.request_hash,p.created_at,p.expires_at,p.decided_at
+  FROM prigenfi_strategy_proposals p JOIN prigenfi_research_agents a ON a.id=p.agent_id`;
+
+export async function listOwnerProposals(owner: ProposalOwner) {
+  const sql = agentDb();
+  return sql.begin(async (tx) => {
+    await expireDue(tx, owner);
+    const rows = await tx.unsafe<ProposalRow[]>(
+      `${selectOwnerRows}
+       WHERE p.owner_address=$1 AND p.account_chain_id=$2
+       ORDER BY p.created_at DESC, p.id LIMIT 100`,
+      [owner.address, owner.chainId],
+    );
+    return rows.map((row) => ownerRecord(row));
+  });
+}
+
+async function ownerProposalWithTrail(
+  tx: Sql,
+  owner: ProposalOwner,
+  id: string,
+) {
+  const rows = await tx.unsafe<ProposalRow[]>(
+    `${selectOwnerRows}
+     WHERE p.id=$1 AND p.owner_address=$2 AND p.account_chain_id=$3`,
+    [id, owner.address, owner.chainId],
+  );
+  if (!rows.length) return null;
+  const decisions = await tx<DecisionRow[]>`
+    SELECT actor,action,from_status,to_status,created_at
+    FROM prigenfi_strategy_proposal_decisions WHERE proposal_id=${id} ORDER BY id`;
+  return ownerRecord(rows[0], decisions);
+}
+
+export async function getOwnerProposal(owner: ProposalOwner, id: string) {
+  const sql = agentDb();
+  return sql.begin(async (tx) => {
+    await expireDue(tx, owner);
+    return ownerProposalWithTrail(tx, owner, id);
+  });
+}
+
+export type DecisionResult =
+  | { status: "invalid" }
+  | { status: "not_found" }
+  | { status: "conflict" }
+  | { status: "not_allowed"; current: ProposalStatus }
+  | { status: "decided" | "replayed"; proposal: OwnerProposalRecord };
+
+/**
+ * Apply an owner decision. Repeating the same idempotency key with the same
+ * action replays the earlier result; reusing it for another action conflicts.
+ */
+export async function decideOwnerProposal(
+  owner: ProposalOwner,
+  id: string,
+  input: unknown,
+): Promise<DecisionResult> {
+  const parsed = ownerDecisionSchema.safeParse(input);
+  if (!parsed.success) return { status: "invalid" };
+  const { action, idempotencyKey } = parsed.data;
+  const sql = agentDb();
+  return sql.begin(async (tx): Promise<DecisionResult> => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
+    await expireDue(tx, owner);
+    const rows = await tx<{ status: ProposalStatus }[]>`
+      SELECT status FROM prigenfi_strategy_proposals
+      WHERE id=${id} AND owner_address=${owner.address}
+        AND account_chain_id=${owner.chainId} FOR UPDATE`;
+    if (!rows.length) return { status: "not_found" };
+    const earlier = await tx<{ action: string }[]>`
+      SELECT action FROM prigenfi_strategy_proposal_decisions
+      WHERE proposal_id=${id} AND idempotency_key=${idempotencyKey}`;
+    const past = {
+      approve: "approved",
+      reject: "rejected",
+      withdraw: "withdrawn",
+    }[action];
+    if (earlier.length) {
+      if (earlier[0].action !== past) return { status: "conflict" };
+      const proposal = await ownerProposalWithTrail(tx, owner, id);
+      return proposal
+        ? { status: "replayed", proposal }
+        : { status: "not_found" };
+    }
+    const next = nextProposalStatus(rows[0].status, action);
+    if (!next) return { status: "not_allowed", current: rows[0].status };
+    await tx`UPDATE prigenfi_strategy_proposals
+      SET status=${next},decided_at=now()
+      WHERE id=${id} AND status=${rows[0].status} AND expires_at>now()`;
+    await tx`INSERT INTO prigenfi_strategy_proposal_decisions
+      (proposal_id,actor,action,from_status,to_status,idempotency_key)
+      VALUES (${id},'owner',${past},${rows[0].status},${next},${idempotencyKey})`;
+    const proposal = await ownerProposalWithTrail(tx, owner, id);
+    return proposal ? { status: "decided", proposal } : { status: "not_found" };
+  });
+}
