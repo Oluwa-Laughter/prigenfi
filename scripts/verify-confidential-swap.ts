@@ -6,6 +6,11 @@ import {
   ZAMA_SWAP_SEPOLIA,
   inspectZamaSwapVenue,
 } from "../packages/shared/src/swap-venue";
+import {
+  appendObservationHistory,
+  readJsonIfPresent,
+  wantsEvidenceWrite,
+} from "./lib/evidence";
 
 const path = "infra/zama-registry";
 const [raw, manifestText] = await Promise.all([
@@ -103,11 +108,19 @@ if (process.argv.includes("--source-only")) {
     qualification:
       "Read-only proxy/UUPS proof only. No supported pair, RFQ ABI, liquidity, ciphertext, user authority, or confidential execution has been verified.",
   };
-  await mkdir("docs/evidence", { recursive: true });
-  await writeFile(
-    "docs/evidence/confidential-swap-sepolia.json",
-    JSON.stringify(evidence, null, 2) + "\n",
-  );
+  // Written only on request; the previous observation moves into `history`.
+  if (wantsEvidenceWrite(process.argv)) {
+    const file = "docs/evidence/confidential-swap-sepolia.json";
+    const previous = await readJsonIfPresent<
+      Parameters<typeof appendObservationHistory>[0]
+    >(file, (p) => readFile(p, "utf8"));
+    await mkdir("docs/evidence", { recursive: true });
+    await writeFile(
+      file,
+      JSON.stringify(appendObservationHistory(previous, evidence), null, 2) +
+        "\n",
+    );
+  }
   console.log(JSON.stringify(evidence, null, 2));
   if (result.status !== "deployed-proxy") {
     process.exitCode = 1;

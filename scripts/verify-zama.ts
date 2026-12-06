@@ -1,8 +1,13 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import { confidentialAssets, publicJson } from "../packages/shared/src";
 import { verifyConfidentialAsset } from "../packages/zama/src";
+import {
+  mergeAddressEvidence,
+  readJsonIfPresent,
+  wantsEvidenceWrite,
+} from "./lib/evidence";
 const client = createPublicClient({
   chain: sepolia,
   transport: http(
@@ -16,20 +21,29 @@ const results = await Promise.all(
     verifyConfidentialAsset(client, asset.address),
   ),
 );
-await mkdir("docs/evidence", { recursive: true });
-await writeFile(
-  "docs/evidence/zama-registry.json",
-  JSON.stringify(
-    JSON.parse(
-      publicJson({
-        source:
-          "https://github.com/zama-ai/protocol-apps/blob/main/docs/addresses/testnet/sepolia.md",
-        chainId: 11155111,
-        results,
-      }),
-    ),
-    null,
-    2,
-  ) + "\n",
-);
+// Evidence is written only on request, and merges with the existing file so
+// historical asset records (e.g. retired test assets) are never dropped.
+if (wantsEvidenceWrite(process.argv)) {
+  const file = "docs/evidence/zama-registry.json";
+  const current = JSON.parse(
+    publicJson({
+      source:
+        "https://github.com/zama-ai/protocol-apps/blob/main/docs/addresses/testnet/sepolia.md",
+      chainId: 11155111,
+      results,
+    }),
+  ) as { results: { address: string }[] };
+  const previous = await readJsonIfPresent<
+    Parameters<typeof mergeAddressEvidence>[0]
+  >(file, (path) => readFile(path, "utf8"));
+  await mkdir("docs/evidence", { recursive: true });
+  await writeFile(
+    file,
+    JSON.stringify(
+      mergeAddressEvidence(previous, current, new Date().toISOString()),
+      null,
+      2,
+    ) + "\n",
+  );
+}
 console.log(publicJson(results));

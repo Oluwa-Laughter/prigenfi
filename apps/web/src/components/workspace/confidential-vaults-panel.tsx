@@ -36,6 +36,8 @@ const REASON_TEXT: Record<string, string> = {
   SERVER_RPC_INVALID:
     "The server's Sepolia RPC setting is not a valid https URL.",
   RPC_UNAVAILABLE: "The server's Sepolia RPC did not answer.",
+  RPC_TIMEOUT:
+    "The server's Sepolia RPC was too slow; the check stopped after 60 seconds.",
   WRONG_CHAIN: "The server's RPC is not connected to Sepolia.",
 };
 
@@ -92,7 +94,12 @@ export function ConfidentialVaultsPanel() {
           The vault catalog could not be loaded. Status unavailable.
         </p>
       )}
-      {!report && !failed && <p aria-busy="true">Loading vault catalog…</p>}
+      {!report && !failed && (
+        <p aria-busy="true">
+          Loading vault catalog and checking live status on Sepolia. This can
+          take up to a minute.
+        </p>
+      )}
       {report && live && (
         <>
           <p className="vault-catalog-live" data-live-status={live.status}>

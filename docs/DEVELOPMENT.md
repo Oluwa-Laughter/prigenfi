@@ -39,7 +39,7 @@ The test config starts the built production app unless a local server already ex
 ```sh
 pnpm api  # loopback port 3001: /health /ready /v1/assets
 pnpm mcp  # stdio; no logs on stdout
-pnpm verify:zama  # public Sepolia metadata reads; no writes
+pnpm verify:zama  # public Sepolia metadata reads; add -- --write-evidence to record (merges, keeps history)
 ```
 
 Copy `.env.example` only when configuration is needed. pnpm/tsx do not automatically load root `.env` for CLI services; export the nonsecret variables in the shell. Next.js reads `apps/web/.env.local`. Never put signing keys or seed phrases in this project. The public Zama testnet relayer is the default; no credentials are bundled.

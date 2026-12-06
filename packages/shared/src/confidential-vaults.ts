@@ -456,6 +456,84 @@ export async function assessConfidentialVault(
   };
 }
 
+export class VaultCatalogTimeout extends Error {
+  constructor() {
+    super("RPC_TIMEOUT");
+    this.name = "VaultCatalogTimeout";
+  }
+}
+
+export type ConfidentialVaultCatalogAssessment = {
+  status: "consistent" | "inconsistent" | "unavailable";
+  routerHasCode: boolean;
+  /** In catalog order. */
+  results: ConfidentialVaultAssessment[];
+  executionAllowed: false;
+};
+
+/**
+ * Assess every vault of `catalog` with at most `concurrency` vaults in flight.
+ * With `deadlineMs`, rejects with VaultCatalogTimeout when the whole check
+ * takes longer (no partial result is returned, so a slow RPC can never be
+ * shown as a verdict about the vaults). Read-only; executionAllowed:false.
+ */
+export async function assessConfidentialVaultCatalog(
+  reader: ConfidentialVaultReader,
+  catalog: Pick<ConfidentialVaultCatalog, "router" | "vaults">,
+  options: { concurrency?: number; deadlineMs?: number } = {},
+): Promise<ConfidentialVaultCatalogAssessment> {
+  const concurrency = options.concurrency ?? 4;
+  if (!Number.isInteger(concurrency) || concurrency < 1)
+    throw new Error("INVALID_CONCURRENCY");
+  const run = async (): Promise<ConfidentialVaultCatalogAssessment> => {
+    const results: ConfidentialVaultAssessment[] = new Array(
+      catalog.vaults.length,
+    );
+    let next = 0;
+    const worker = async () => {
+      while (next < catalog.vaults.length) {
+        const index = next++;
+        const vault = catalog.vaults[index];
+        if (vault)
+          results[index] = await assessConfidentialVault(reader, vault);
+      }
+    };
+    const [routerHasCode] = await Promise.all([
+      reader.hasCode(catalog.router),
+      ...Array.from(
+        { length: Math.min(concurrency, catalog.vaults.length) },
+        worker,
+      ),
+    ]);
+    return {
+      status:
+        !routerHasCode || results.some((r) => r.status === "inconsistent")
+          ? "inconsistent"
+          : results.some((r) => r.status === "unavailable")
+            ? "unavailable"
+            : "consistent",
+      routerHasCode,
+      results,
+      executionAllowed: false,
+    };
+  };
+  if (options.deadlineMs === undefined) return run();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      run(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new VaultCatalogTimeout()),
+          options.deadlineMs,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** viem-backed reader pinned to `blockNumber`. */
 export function confidentialVaultReaderFromClient(
   client: {
