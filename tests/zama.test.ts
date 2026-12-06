@@ -23,7 +23,7 @@ it.skipIf(process.env.LOCAL_INTEGRATION !== "1")(
   "refuses confidential wrapper operations on Anvil",
   async () => {
     const client = createPublicClient({
-      transport: http("http://127.0.0.1:8545"),
+      transport: http(process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545"),
     });
     await expect(
       verifyConfidentialAsset(client, confidentialAssets[0].address),

@@ -2,7 +2,7 @@
 
 PrigenFi supports two **different** MCP connections:
 
-- **Existing local stdio MCP** (`pnpm mcp`): runs on a developer's device, uses the ten general research, availability and permission-preview tools, does not require wallet login, and **never** grants capital permissions. Codex already supports this integration. See [AGENT_CONNECTION.md](AGENT_CONNECTION.md).
+- **Existing local stdio MCP** (`pnpm mcp`): runs on a developer's device, uses the fourteen general research, availability, permission-preview, vault and proposal-draft tools, does not require wallet login, and **never** grants capital permissions. Codex already supports this integration. See [AGENT_CONNECTION.md](AGENT_CONNECTION.md).
 - **Wallet-scoped Streamable HTTP MCP** (`POST /api/mcp`): opt-in, server-side access for an agent profile created and owned through authenticated PrigenFi wallet sign-in. Each request is reauthorized from PostgreSQL and the resulting tools enforce its saved network and market limits. **This is a service-token developer preview, NOT an OAuth 2.1 implementation.** No public production service should be enabled without dedicated operator review, HTTPS, monitored rate limits and proper OAuth authorization infrastructure.
 
 ## Operator provisioning
@@ -13,7 +13,7 @@ Provision a dedicated PrigenFi Postgres instance and verify the exact production
 pnpm db:agents:migrate
 ```
 
-This applies the two explicit, additive migrations: `0001_agent_research_accounts.sql` and `0002_agent_mcp_keys.sql`. Do not change an existing production database without an operator-approved migration/backup process.
+This applies the explicit, additive migrations `0001` through `0006` in `infra/migrations` (0006 adds owner strategy proposals and their append-only decision trail). Do not change an existing production database without an operator-approved migration/backup process.
 
 Only after the service is deployed behind HTTPS with the preceding security configuration, the operator may set the **server-only** feature flag:
 
@@ -34,14 +34,14 @@ PRIGENFI_MCP_HTTP_ENABLED=true
 codex mcp add prigenfi-profile --url https://YOUR_APPROVED_PRIGENFI_ORIGIN/api/mcp --bearer-token-env-var PRIGENFI_MCP_TOKEN
 ```
 
-5. Restart the host if needed. Verify `/mcp` (or `codex mcp get prigenfi-profile`) and ask the model to discover `research_scope_get`, `research_market_search`, `research_pair_lookup`, `agent_execution_status` and `interpret_scoped_research_goal`. The AI host, not PrigenFi, interprets the user's voluntarily shared natural-language goal.
+5. Restart the host if needed. Verify `/mcp` (or `codex mcp get prigenfi-profile`) and ask the model to discover `research_scope_get`, `research_market_search`, `research_pair_lookup`, `research_market_integrity_check`, `agent_execution_status`, `confidential_vault_catalog`, `confidential_vault_status`, `agent_strategy_propose`, `agent_proposal_status` and `interpret_scoped_research_goal`. The AI host, not PrigenFi, interprets the user's voluntarily shared natural-language goal.
 6. **Disable access keys** on the profile to revoke all its remote credentials. Issuing a replacement key rotates and revokes the previous one. Revoking the entire profile also blocks its key immediately, including in an already-running MCP host. EOA-issued keys expire in at most 24 hours, or sooner if their parent profile expires. ERC-1271 smart-account-issued keys are additionally bound to their issuing browser session and expire no later than that session (at most two hours); each exchange checks the original wallet signature against the account contract’s **current** state. A signer rotation invalidates the old key without waiting for the browser to return. Explicit migration `0005_erc1271_session_authority.sql` revokes all pre-upgrade research keys whose authorization lineage cannot be verified. A registered or connected host can no longer perform the next tool call after revocation.
 
 Do not paste a bearer token into an LLM prompt, a screenshot, a support message, a GitHub issue or a browser URL. The key is visible once; PrigenFi cannot retrieve its original text from the hash stored in PostgreSQL. The exact approved `Host` header and any supplied `Origin` header are checked at the HTTP boundary. Native non-browser MCP clients may omit Origin, but requests still require a valid bearer. Cross-origin browser Origins are rejected. No CORS wildcard is issued.
 
 ## Strict scope and privacy
 
-- Token scope comes from a real owner-authenticated database profile, never a client-supplied text instruction. The HTTP server uses **five read-only tools** and one host-facing prompt. Every market lookup requires both an allowed chain and an allowed research category; a model cannot escalate its own permissions by changing input JSON or by writing a prompt. All live provider observations remain **PUBLIC**, sourced and time-stamped.
+- Token scope comes from a real owner-authenticated database profile, never a client-supplied text instruction. The HTTP server uses **nine tools** and one host-facing prompt: seven read-only, plus `agent_strategy_propose`, which can only create a PENDING proposal in this profile owner's inbox (deposit proposals need the profile's `defi` market), and `agent_proposal_status`, which reads only this profile's proposals. Owner approval is agreement only, never a signature or execution. Every market lookup requires both an allowed chain and an allowed research category; a model cannot escalate its own permissions by changing input JSON or by writing a prompt. All live provider observations remain **PUBLIC**, sourced and time-stamped.
 - The token is a random 256-bit credential, stored as a SHA-256 hash only. Each HTTP call rechecks token expiry/revocation, parent-profile expiry/revocation, the configured testnet chain and an atomic **30-request/minute** limit. Key issuance is capped at five per profile per hour and serializes rotations in the database.
 - The system never returns confidential balances, private strategy text, seed phrases, signing keys or smart-account spending rights. It does **not** submit swaps, execute investments, decrypt ciphertext, trade publicly as a privacy fallback, generate synthetic performance metrics or promise profits.
 - Research network permissions (e.g., Base/Arbitrum) are **not** claims of FHE trading support on those chains. Zama-compatible encrypted settlement for each token/venue/chain still needs independent verification. A valid MCP token does not prove that the wallet owner has granted a value-moving session key.

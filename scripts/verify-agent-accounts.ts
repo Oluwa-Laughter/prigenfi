@@ -18,7 +18,10 @@ if (process.env.PRIGENFI_AUTH_CHAIN_ID !== "31337")
   throw new Error("Only local Anvil chain allowed");
 const provider = createWalletClient({
   chain: foundry,
-  transport: http("http://127.0.0.1:8545", { timeout: 5000, retryCount: 0 }),
+  transport: http(process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545", {
+    timeout: 5000,
+    retryCount: 0,
+  }),
 });
 const addresses = await provider.getAddresses();
 if (addresses.length < 2)
@@ -635,7 +638,7 @@ async function main() {
   });
   const publicClient = createPublicClient({
     chain: foundry,
-    transport: http("http://127.0.0.1:8545"),
+    transport: http(process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545"),
   });
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: deployed,

@@ -85,12 +85,14 @@ describe("real local MCP host setup", () => {
     expect(result).toMatchObject({
       status: "local-mcp-verified",
       transport: "stdio",
-      toolCount: 10,
+      toolCount: 14,
       hostConnected: false,
       userWalletAuthorized: false,
       privateExecutionEnabled: false,
     });
     expect(result.toolNames).toContain("market_search");
+    expect(result.toolNames).toContain("confidential_vault_status");
+    expect(result.toolNames).toContain("agent_strategy_propose");
     expect(
       result.toolNames.some((name: string) => name.startsWith("dev_")),
     ).toBe(false);

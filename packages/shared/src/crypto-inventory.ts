@@ -280,6 +280,21 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
     migration: "None required.",
   },
   {
+    id: "proposal-request-hash",
+    layer: "integrity",
+    primitive: "SHA-256 over canonical JSON",
+    use: "Idempotency check that a retried agent proposal is byte-identical",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/lib/agent-accounts/proposals.ts",
+      contains: 'createHash("sha256")',
+    },
+    migration: "None required: a collision check, not a secret.",
+  },
+  {
     id: "transport-tls",
     layer: "transport",
     primitive:

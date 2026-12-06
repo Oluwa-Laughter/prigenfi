@@ -22,6 +22,10 @@ const expected = [
   "market_pair_lookup",
   "market_integrity_assess",
   "agent_execution_status",
+  "confidential_vault_catalog",
+  "confidential_vault_status",
+  "agent_strategy_propose",
+  "agent_proposal_status",
 ].sort();
 
 function help() {

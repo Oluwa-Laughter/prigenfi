@@ -10,6 +10,9 @@ export type RemoteResearchScope = {
   allowedNetworks: string[];
   allowedMarkets: string[];
   expiresAt: string;
+  /** From the database profile behind the bearer; never from tool input. */
+  ownerAddress: string;
+  chainId: number;
 };
 
 /** Explicitly opt-in while this is a service-token developer preview, NOT OAuth. */
@@ -64,6 +67,8 @@ export async function authorizeRemoteMcp(
       allowed_networks: string[];
       allowed_markets: string[];
       expires_at: Date;
+      owner_address: string;
+      chain_id: number;
     }[]
   >`
     UPDATE prigenfi_agent_mcp_keys k
@@ -81,7 +86,7 @@ export async function authorizeRemoteMcp(
       AND (k.auth_kind='eoa' OR k.auth_session_hash=${issuer.auth_session_hash})
       AND (k.window_started_at<=now()-interval '1 minute' OR k.window_count<30)
     RETURNING a.id AS agent_id, a.label, a.host, a.allowed_networks,
-      a.allowed_markets, a.expires_at`;
+      a.allowed_markets, a.expires_at, a.owner_address, a.chain_id`;
   if (!rows.length) return null;
   const r = rows[0];
   return {
@@ -91,5 +96,7 @@ export async function authorizeRemoteMcp(
     allowedNetworks: r.allowed_networks,
     allowedMarkets: r.allowed_markets,
     expiresAt: r.expires_at.toISOString(),
+    ownerAddress: r.owner_address,
+    chainId: r.chain_id,
   };
 }

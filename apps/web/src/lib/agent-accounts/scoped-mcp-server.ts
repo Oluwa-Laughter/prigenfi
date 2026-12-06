@@ -9,13 +9,44 @@ import {
   inspectPublicMarketPair,
 } from "@prigenfi/shared/market-research";
 import { assessMarketIntegrity } from "@prigenfi/shared/market-integrity";
+import {
+  cachedConfidentialVaultStatusReader,
+  confidentialVaultCatalogView,
+  confidentialVaultStatusView,
+  vaultStatusForPolicy,
+} from "@prigenfi/shared/confidential-vault-status";
+import {
+  PINNED_CONFIDENTIAL_VAULT_CATALOG,
+  PINNED_CONFIDENTIAL_VAULT_SOURCE,
+} from "@prigenfi/shared/confidential-vault-pinned";
+import {
+  APPROVAL_MEANING,
+  proposalStatusQuerySchema,
+  strategyProposalSubmissionSchema,
+} from "@prigenfi/shared/strategy-proposals";
 import type { RemoteResearchScope } from "./mcp";
+import { agentProposalStatus, createAgentProposal } from "./proposals";
 
 const market = z.enum(marketDomains);
 const researchSearch = z
   .object({ chain: marketNetworkSchema, market, query: marketQuerySchema })
   .strict();
 const researchPair = marketPairLookupSchema.extend({ market }).strict();
+const vaultStatusInput = z
+  .object({
+    vaultId: z
+      .string()
+      .regex(/^[a-z0-9_]{2,64}$/)
+      .optional(),
+  })
+  .strict();
+
+// Public, non-user data: one memoized live read per server process. The RPC
+// is the operator's server-side SEPOLIA_RPC_URL; there is no public fallback.
+const readVaultStatus = cachedConfidentialVaultStatusReader(
+  PINNED_CONFIDENTIAL_VAULT_CATALOG,
+  () => process.env.SEPOLIA_RPC_URL,
+);
 
 export function createProfileScopedMcp(scope: RemoteResearchScope) {
   const server = new McpServer(
@@ -23,7 +54,7 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
     {
       capabilities: { tools: {} },
       instructions:
-        "This PrigenFi server provides public research only for one wallet-owned, expiring profile. Networks and market categories are enforced in each tool. Never expose secrets, balances or private instructions to public-data providers. No encrypted trade, wallet signature, decryption, order execution or profit guarantee exists here. A valid token is NOT consent to spend funds.",
+        "This PrigenFi server provides public research for one wallet-owned, expiring profile, and lets the agent put typed strategy proposals in that owner's inbox for review. Networks and market categories are enforced in each tool. Never expose secrets, balances or private instructions to public-data providers. Proposals carry no amounts, calldata or signatures; an owner's approval is agreement only, and the owner signs any deposit themselves in their own wallet. No encrypted trade, wallet signature, decryption, order execution or profit guarantee exists here. A valid token is NOT consent to spend funds.",
     },
   );
   const respond = (data: unknown) => ({
@@ -160,6 +191,156 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
         registeredProfileIsTradingConsent: false,
         reason: "NO_VERIFIED_CONFIDENTIAL_EXECUTION_OR_WALLET_POLICY",
       }),
+  );
+  server.registerTool(
+    "confidential_vault_catalog",
+    {
+      description:
+        "List Zama confidential ERC-4626 vaults on Sepolia from the pinned, hash-checked Zama registry snapshot. Read-only; deposits are disabled here.",
+      inputSchema: z.object({}).strict(),
+      annotations,
+    },
+    () =>
+      respond(
+        confidentialVaultCatalogView(
+          PINNED_CONFIDENTIAL_VAULT_CATALOG,
+          PINNED_CONFIDENTIAL_VAULT_SOURCE,
+        ),
+      ),
+  );
+  server.registerTool(
+    "confidential_vault_status",
+    {
+      description:
+        "Live, block-pinned read-only status of the pinned Sepolia confidential vaults, only when the operator configured a server-side Sepolia RPC; otherwise unavailable. No public fallback, no deposits, no RPC endpoint in output.",
+      inputSchema: vaultStatusInput,
+      annotations: { ...annotations, openWorldHint: true },
+    },
+    async (input) =>
+      respond(
+        confidentialVaultStatusView(
+          PINNED_CONFIDENTIAL_VAULT_CATALOG,
+          await readVaultStatus(),
+          input.vaultId,
+        ),
+      ),
+  );
+  server.registerTool(
+    "agent_strategy_propose",
+    {
+      description:
+        "Put a typed strategy proposal (research-only, or a confidential vault deposit with a coarse small/medium sizing hint) into the profile owner's inbox as PENDING, after PrigenFi policy checks. Never accepts amounts, calldata or signatures. Approval by the owner is agreement only; the owner signs any deposit themselves. Repeat the same idempotencyKey to retry safely.",
+      inputSchema: strategyProposalSubmissionSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (input) => {
+      try {
+        const vaultStatus =
+          input.proposal.kind === "confidential-vault-deposit"
+            ? vaultStatusForPolicy(
+                await readVaultStatus(),
+                input.proposal.vaultId,
+              )
+            : null;
+        const outcome = await createAgentProposal(
+          {
+            agentId: scope.agentId,
+            ownerAddress: scope.ownerAddress,
+            chainId: scope.chainId,
+            allowedMarkets: scope.allowedMarkets,
+          },
+          input,
+          { vaultStatus },
+        );
+        if (outcome.status === "created" || outcome.status === "existing")
+          return respond({
+            proposalCreated: outcome.status === "created",
+            idempotentReplay: outcome.status === "existing",
+            proposal: outcome.proposal,
+            findings: (outcome.evaluation as { findings: unknown[] }).findings,
+            ownerReview:
+              "The wallet owner reviews this on /agents. " + APPROVAL_MEANING,
+            executionAllowed: false,
+          });
+        if (outcome.status === "scope_denied") return denied();
+        const error = {
+          invalid: "INVALID_PROPOSAL",
+          refused: "PROPOSAL_REFUSED_BY_POLICY",
+          conflict: "IDEMPOTENCY_CONFLICT",
+          full: "PENDING_PROPOSAL_LIMIT",
+        }[outcome.status];
+        const evaluation =
+          "evaluation" in outcome
+            ? (outcome.evaluation as {
+                findings?: unknown[];
+                issues?: unknown[];
+              })
+            : null;
+        return {
+          ...respond({
+            error,
+            proposalCreated: false,
+            findings: evaluation?.findings ?? [],
+            issues: evaluation?.issues ?? [],
+            executionAllowed: false,
+          }),
+          isError: true,
+        };
+      } catch {
+        return {
+          ...respond({
+            error: "PROPOSAL_STORE_UNAVAILABLE",
+            proposalCreated: false,
+            executionAllowed: false,
+          }),
+          isError: true,
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "agent_proposal_status",
+    {
+      description:
+        "Read the owner's decision on a proposal THIS profile submitted: pending, approved, rejected, expired or withdrawn. Approved means only that the owner agreed; it is never a signature, transaction or execution.",
+      inputSchema: proposalStatusQuerySchema,
+      annotations,
+    },
+    async (input) => {
+      try {
+        const found = await agentProposalStatus(
+          {
+            agentId: scope.agentId,
+            ownerAddress: scope.ownerAddress,
+            chainId: scope.chainId,
+            allowedMarkets: scope.allowedMarkets,
+          },
+          input.proposalId,
+        );
+        if (!found)
+          return {
+            ...respond({
+              error: "PROPOSAL_NOT_FOUND",
+              executionAllowed: false,
+            }),
+            isError: true,
+          };
+        return respond(found);
+      } catch {
+        return {
+          ...respond({
+            error: "PROPOSAL_STORE_UNAVAILABLE",
+            executionAllowed: false,
+          }),
+          isError: true,
+        };
+      }
+    },
   );
   server.registerPrompt(
     "interpret_scoped_research_goal",

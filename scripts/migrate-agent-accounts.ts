@@ -11,6 +11,7 @@ async function main() {
     "0003_public_research_mcp_quota.sql",
     "0004_owner_market_watchlist.sql",
     "0005_erc1271_session_authority.sql",
+    "0006_owner_strategy_proposals.sql",
   ];
   const sql = agentDb();
   for (const filename of migrations) {
@@ -22,9 +23,9 @@ async function main() {
   }
   const tables = await sql<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist')
+    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions')
     ORDER BY table_name`;
-  if (tables.length !== 6) throw new Error("MIGRATION_INCOMPLETE");
+  if (tables.length !== 8) throw new Error("MIGRATION_INCOMPLETE");
   const authorityColumns = await sql<
     { table_name: string; column_name: string }[]
   >`
@@ -35,8 +36,14 @@ async function main() {
     )`;
   if (authorityColumns.length !== 4)
     throw new Error("SESSION_AUTHORITY_MIGRATION_INCOMPLETE");
+  const appendOnly = await sql<{ tgname: string }[]>`
+    SELECT tgname FROM pg_trigger
+    WHERE tgrelid='prigenfi_strategy_proposal_decisions'::regclass
+      AND tgname IN ('prigenfi_strategy_decisions_no_mutation','prigenfi_strategy_decisions_no_truncate')`;
+  if (appendOnly.length !== 2)
+    throw new Error("PROPOSAL_AUDIT_TRAIL_MIGRATION_INCOMPLETE");
   process.stdout.write(
-    "Agent authentication and research registry tables verified (" +
+    "Agent authentication, research registry and proposal tables verified (" +
       config.chainId +
       ").\n",
   );

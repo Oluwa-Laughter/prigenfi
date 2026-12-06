@@ -11,6 +11,7 @@ import {
 import { AgentBrief } from "@/components/agent-brief";
 import { AgentAccounts } from "@/components/workspace/agent-accounts";
 import { ConfidentialVaultsPanel } from "@/components/workspace/confidential-vaults-panel";
+import { ProposalsInbox } from "@/components/workspace/proposals-inbox";
 import { SessionPermissionPreviewPanel } from "@/components/workspace/session-permission-preview";
 
 export const metadata = { title: "My Agents" };
@@ -32,6 +33,7 @@ export default function AgentsPage() {
       </div>
       <AgentBrief />
       <AgentAccounts />
+      <ProposalsInbox />
       <SessionPermissionPreviewPanel />
       <ConfidentialVaultsPanel />
       <section
