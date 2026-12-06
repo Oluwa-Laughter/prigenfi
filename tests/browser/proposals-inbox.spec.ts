@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { createWalletClient, http, type Address } from "viem";
 import { foundry } from "viem/chains";
@@ -112,76 +113,21 @@ async function seedOwner(baseURL: string): Promise<Seed> {
 
 /**
  * Create one research-only and one deposit proposal for the seeded owner via
- * the server store. The deposit's vault status is a TEST FIXTURE input to the
- * pure policy (no Sepolia RPC here), labelled as such in the stored policy.
+ * the server store, in a tsx child process (the Playwright loader cannot
+ * import the pinned registry JSON). See tests/helpers/seed-browser-proposals.ts.
  */
-async function seedProposals(seed: Seed, tag: string) {
-  const store = await import("../../apps/web/src/lib/agent-accounts/proposals");
-  const { PINNED_CONFIDENTIAL_VAULT_CATALOG } =
-    await import("../../packages/shared/src/confidential-vault-pinned");
-  const vault = PINNED_CONFIDENTIAL_VAULT_CATALOG.vaults[0];
-  const now = Math.floor(Date.now() / 1000);
-  const reference = {
-    source: "Zama protocol registry",
-    url: "https://github.com/zama-ai/protocol-registry",
-    observedAt: new Date((now - 300) * 1000).toISOString(),
-    summary: "Vault is listed with deposit and redeem batchers on Sepolia.",
-  };
-  const agent = {
-    agentId: seed.agentId,
-    ownerAddress: seed.owner.toLowerCase(),
-    chainId: 31337,
-    allowedMarkets: ["stablecoins", "defi"],
-  };
-  const research = await store.createAgentProposal(agent, {
-    idempotencyKey: randomUUID(),
-    proposal: {
-      kind: "research-only",
-      market: "stablecoins",
-      title: `Watch vault batches ${tag}`,
-      rationale:
-        "Track keeper settlement of confidential stablecoin vault batches before proposing any deposit.",
-      researchReferences: [reference],
-      expiresAt: now + 2 * 3600,
-      publicFallback: false,
-    },
-  });
-  const deposit = await store.createAgentProposal(
-    agent,
-    {
-      idempotencyKey: randomUUID(),
-      proposal: {
-        kind: "confidential-vault-deposit",
-        chainId: 11155111,
-        vaultId: vault.id,
-        confidentialAsset: vault.confidentialAsset.address,
-        riskNotesAcknowledged: [
-          "KEEPER_DEPENDENT_SETTLEMENT",
-          "OPERATOR_PAUSABLE_BATCHERS",
-          "THIRD_PARTY_CURATED_YIELD",
-          "TESTNET_ONLY",
-        ],
-        sizingHint: "small",
-        title: `Park idle stablecoins ${tag}`,
-        rationale:
-          "The owner keeps idle confidential stablecoins and this vault accepts the same asset.",
-        researchReferences: [reference],
-        expiresAt: now + 2 * 3600,
-        publicFallback: false,
-      },
-    },
-    {
-      vaultStatus: {
-        status: "consistent",
-        acceptsDeposits: true,
-        blockNumber: "1",
-        checkedAt: new Date().toISOString(),
-        reason: "TEST_FIXTURE_NOT_A_SEPOLIA_READ",
-      },
-    },
+function seedProposals(seed: Seed, tag: string) {
+  const out = execFileSync(
+    resolve("node_modules/.bin/tsx"),
+    [
+      resolve("tests/helpers/seed-browser-proposals.ts"),
+      seed.agentId,
+      seed.owner,
+      tag,
+    ],
+    { encoding: "utf8", env: process.env },
   );
-  expect(research.status).toBe("created");
-  expect(deposit.status).toBe("created");
+  expect(JSON.parse(out.trim())).toEqual({ seeded: 2 });
 }
 
 test.describe("signed-in proposals inbox", () => {
@@ -201,7 +147,7 @@ test.describe("signed-in proposals inbox", () => {
       baseURL,
     }) => {
       const tag = `${width}px`;
-      await seedProposals(seed, tag);
+      seedProposals(seed, tag);
       await context.addCookies([
         {
           name: seed.cookie.name,
