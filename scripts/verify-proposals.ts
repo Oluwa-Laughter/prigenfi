@@ -290,7 +290,13 @@ try {
 // Owner B sees nothing of owner A and cannot decide A's proposal.
 const listB = await api("/api/proposals", "GET", undefined, ownerB);
 assert.equal(listB.status, 200);
-assert.deepEqual(listB.value.proposals, []);
+// Re-runnable on one disposable database: B may hold its own older rows,
+// but never any proposal of A's agent.
+assert.ok(
+  (listB.value.proposals as { id: string; agent: { id: string } }[]).every(
+    (p) => p.id !== first && p.agent.id !== agentA.id,
+  ),
+);
 assert.equal(
   (await api(`/api/proposals/${first}`, "GET", undefined, ownerB)).status,
   404,
@@ -311,7 +317,13 @@ assert.equal(
 const listA = await api("/api/proposals", "GET", undefined, ownerA);
 assert.equal(listA.status, 200);
 assert.equal(listA.value.executionAllowed, false);
-assert.equal((listA.value.proposals as unknown[]).length, 1);
+const listedA = listA.value.proposals as {
+  id: string;
+  agent: { id: string };
+}[];
+assert.equal(listedA.filter((p) => p.agent.id === agentA.id).length, 1);
+assert.ok(listedA.some((p) => p.id === first));
+assert.ok(listedA.every((p) => p.agent.id !== agentB.id));
 const detail = await api(`/api/proposals/${first}`, "GET", undefined, ownerA);
 assert.equal(detail.status, 200);
 const trail = (detail.value.proposal as { decisions: { action: string }[] })
