@@ -93,18 +93,118 @@ When all phases are done or recorded as skipped, give me:
 - the exact owner actions still needed.
 ```
 
-### Master B — signing session (you must be present)
+### Master B — confidential lifecycle with me, plus a background agents/MCP build (v2, 2026-12-06)
+
+Prerequisites:
+
+- Both venue RPCs come from different providers.
+- `SEPOLIA_RPC_URL` is set in the root `.env` and in `apps/web/.env.local`.
+- Your Foundry keystore test wallet has a little Sepolia ETH.
+- Load the variables, then start `claude` from the repository root.
 
 ```text
 <Guardrails above>
-Run prompt 4 (Zama Sepolia confidential-token lifecycle) and then prompt 10 (first confidential vault deposit) from docs/CLAUDE_CLI_PROMPTS.md, in that order, in this one session.
+This session has two tracks running at the same time.
 
-My test wallet is in my Foundry keystore. You never read, decrypt, export or print it. You never pass --private-key, and you never run cast send yourself. For each step:
-- print the exact command for me to run;
-- wait for the transaction hash;
-- verify the receipt read-only.
+TRACK S (signing, with me, in this session): Phases S0–S3 below.
+TRACK A (agents + MCP, built by a background subagent): Phase A below.
 
-Record only hashes, blocks, batch IDs and states, never balances or decrypted amounts. At the end, update docs/BUILD_STATUS.md, docs/ZAMA_INTEGRATION.md and docs/CONFIDENTIAL_VAULTS.md, run the checks, then commit and push to main.
+Start Track A FIRST, then start Phase S0 with me.
+
+=== Track A: background subagent ===
+Use the Agent tool to launch ONE subagent, in an isolated git worktree on a local branch named track/agents-mcp. Give it the full text of Phase A and the Guardrails.
+
+Subagent rules:
+- It never signs or broadcasts anything.
+- It never edits docs/BUILD_STATUS.md or docs/NEXT_STEPS.md. You add those when merging.
+- It commits focused commits on its branch only, and never pushes.
+- It runs typecheck, lint, format:check, pnpm test:contracts, and LOCAL_INTEGRATION=1 pnpm test on its own fresh Anvil with an ephemeral port. It runs the Postgres tests against its own database name, and pnpm build plus pnpm test:browser on a different port than any server I am using.
+- It reports back with: commits, test counts, and anything skipped or blocked.
+
+When it reports:
+- Review its whole diff yourself.
+- Re-run the full checks in the main checkout.
+- Merge with `git merge --no-ff track/agents-mcp` (never force).
+- Add BUILD_STATUS/NEXT_STEPS entries.
+- Push to main.
+- If a check fails, send it back to the subagent with the failure. Do not weaken tests.
+
+Phase A — Milestone 4: agent orchestration and MCP (no execution authority anywhere)
+
+1. Typed strategy proposals in packages/shared (zod, strict):
+- Kinds: `research-only`, and `confidential-vault-deposit`. The deposit kind holds: vault id from deriveConfidentialVaultCatalog, chain 11155111, confidential asset, rationale, source-attributed research references, risk notes acknowledged, and an expiry.
+- The proposal never contains a plaintext amount. The owner enters the amount only at approval time, in their own browser, and it is never stored server-side or sent to MCP. A proposal may carry only a coarse sizing hint such as `small | medium` as a fraction of portfolio.
+- Pure policy evaluation: catalog membership, the live assessment says the vault accepts deposits (passed in as input), chain, expiry, research freshness, and the forbidden-public-fallback rule. It returns findings plus `executionAllowed:false`.
+
+2. Durable proposals:
+- Migration 0006: owner-scoped proposals with status `pending | approved | rejected | expired | withdrawn`, an append-only decision audit trail, and idempotency keys.
+- API routes under /api/proposals, all authenticated through the existing SIWE/ERC-1271 session.
+- Two-user isolation tests.
+- "Approved" means only that the owner agreed. It is not execution and not a signature. The UI and API must say so.
+
+3. MCP:
+- Read-only tools: `confidential_vault_catalog` and `confidential_vault_status` (status reads only when the server has SEPOLIA_RPC_URL; otherwise it reports unavailable).
+- Proposal tools: `agent_strategy_propose`, which validates and returns a draft over local stdio and creates a pending proposal only over the authenticated hosted owner-scoped endpoint, scoped to that owner's agent key. Also `agent_proposal_status`.
+- No signing, calldata or execution tools.
+- Update the expected tool lists and counts everywhere: scripts/agent-connect.ts, tests, AGENTS.md, README, docs/MCP_INTEGRATION.md, docs/AGENT_CONNECTION.md, docs/REMOTE_AGENT_MCP.md, the skill file and CLAUDE.md.
+- Add MCP client tests, including that no tool output contains an amount or calldata.
+
+4. /agents UI:
+- A proposals inbox: list, detail, approve/reject, and an expiry display.
+- On approve, show the exact next step in plain language: "you will sign the deposit yourself in your wallet; nothing has been sent".
+- Browser tests at 320, 360, 390, 430, 768, 1024 and 1440 px. No screenshots.
+
+5. Docs: add docs/AGENT_ORCHESTRATION.md describing the flow research → proposal → policy → owner decision → owner-signed execution, and what is still missing.
+
+=== Track S: with me, in this session ===
+Use my Foundry keystore test wallet for every signing step. You never read, decrypt, export or print the keystore or any key, you never pass --private-key, and you never run cast send or cast wallet sign yourself. You print the exact command, I run it and paste the result back (tx hash or signature), and you verify read-only. Record only tx hashes, blocks, batch ids and states. Never record balances, amounts or decrypted values.
+
+Phase S0, preflight (read-only):
+- pnpm env:check for the root .env and apps/web/.env.local (status only).
+- pnpm verify:swap:quorum. It must pass with two independent operators. If it passes, ask me before re-running with --write-evidence.
+- pnpm verify:vaults. Confirm that Steakhouse Confidential Prime USDC accepts deposits.
+- Start pnpm dev and confirm the /agents vaults panel shows live status, read through the server; do not invent values.
+- Fix the evidence-overwrite problem from NEXT_STEPS item 6 (writes only behind an explicit flag, keep history), with tests.
+- Commit and push.
+
+Phase S1, Zama token lifecycle (prompt 4, keystore version), with a small amount:
+- mint USDCMock
+- approve the exact amount
+- shield to cUSDCMock
+- user decryption authorization
+- decrypt
+- confidential transfer to my second test address (I give it)
+- unshield and finalize
+
+Plain calls go out as `cast send --account <MY_KEYSTORE> --rpc-url $SEPOLIA_RPC_URL ...`. Steps that need FHE encryption use the installed @zama-fhe/sdk in a small script under scripts/ that outputs calldata or EIP-712 typed data only. Typed data is signed by me with `cast wallet sign --account <MY_KEYSTORE> --data --from-file <file>`. If a step cannot be expressed that way, stop and explain the browser-wallet alternative; never work around it. Verify every receipt and event read-only. Record in docs/ZAMA_INTEGRATION.md. Commit and push.
+
+Phase S2, first confidential vault deposit (prompt 10):
+- Use the Steakhouse vault.
+- Deposit, then decode Joined and store the BatchRef.
+- Track the batch read-only until finalized or canceled. Ask me before preparing any permissionless dispatch, finalize or claim.
+- Then claim (or confirm the keeper claimed).
+- Then do a small redeem round trip the same way.
+- Record in docs/CONFIDENTIAL_VAULTS.md. Commit and push.
+
+Phase S3, end-to-end on Sepolia (once Track A is merged):
+- An agent creates a `confidential-vault-deposit` proposal through hosted owner-scoped MCP or the API, with real research references.
+- I approve it in /agents and enter the amount locally.
+- The app prepares the deposit calls with the SDK prepareDeposit, and I sign them with my keystore.
+- Link the tx hashes to the proposal's audit trail as owner-supplied evidence (no amounts).
+
+This is PrigenFi's first research → proposal → approval → confidential execution on testnet. Document it in BUILD_STATUS, then commit and push.
+
+STOP and ask me if:
+- anything needs a key, a public deployment, or mainnet;
+- a pinned identity or hash changes;
+- a check fails twice after a genuine fix attempt;
+- a test would have to be weakened.
+
+At the end, give me:
+- a per-phase table (done, skipped or blocked, with the reason);
+- the commit hashes;
+- the tx hashes recorded;
+- what remains before a public testnet preview and before mainnet.
 ```
 
 The individual prompts below remain available for re-running one phase on its own.
