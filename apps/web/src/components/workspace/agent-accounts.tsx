@@ -12,6 +12,7 @@ import {
 import { publicMarketNetworks } from "@prigenfi/shared/market-research";
 import { marketDomains } from "@prigenfi/shared/confidential-policy";
 import Link from "next/link";
+import { SESSION_CHANGED_EVENT } from "./proposals-inbox";
 
 type Owner = { authenticated: true; address: string; chainId: number };
 type AgentProfile = {
@@ -97,6 +98,8 @@ export function AgentAccounts() {
           : "unavailable",
       );
     }
+    // Let the proposals inbox follow sign-in and sign-out.
+    window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
   }, []);
   useEffect(() => {
     void refresh();
