@@ -427,3 +427,24 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
 - New browser spec `tests/browser/agent-permission.spec.ts` covers 320/360/390/430/768/1024/1440 px plus an API check: disabled grant with its reason, invalid input refused, ERC-20 `transfer` rejected, narrow session reviewable, 15 vault rows, live status either real or explicitly unavailable, no deposit/redeem buttons, no horizontal overflow after each result. No screenshots, video or traces.
 - Mutation check: removing `disabled` from the grant button failed the spec. **Harness incident:** restoring and rebuilding via turbo replayed cached outputs over the mutant `.next`, so the next full browser run failed 7 tests. The cause was stale build output, not product code. Fix: `rm -rf apps/web/.next && pnpm build --force`. A rerun on the same Anvil then failed `wallet controls … local vault` with `SESSION_INACTIVE`, because the previous run had already paused and revoked that vault. On a fresh Anvil + `local:deploy` everything passed.
 - Commands (final): `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `forge fmt --check`, `pnpm test:contracts` **72/72**; fresh Anvil + `pnpm local:deploy` + `LOCAL_INTEGRATION=1 pnpm test` **182/182** in 30 files; `pnpm build --force`; `LOCAL_INTEGRATION=1 pnpm test:browser` **19/19**.
+
+## December 6, 2026 — Master B v2 phase S0: preflight (read-only)
+
+- Track A (agents + MCP) was started as a background subagent on local branch `track/agents-mcp`. It is merged separately.
+- `pnpm env:check`, status only:
+  - Root `.env`: both venue RPCs OK and from separate operators; assess RPC OK; account variables missing (they live in `apps/web/.env.local`).
+  - `apps/web/.env.local`: account service OK for localhost.
+  - `SEPOLIA_RPC_URL` is present in both files, checked by name only. `env:check` does not cover it, and both files point at the same provider (fingerprint compared, value not printed).
+- `pnpm verify:swap:quorum`: **passed**. Primary at block 12284168 and secondary at 12284169 both observed `deployed-proxy`; `evidenceFromIndependentObservers:true`, `baselineMatches:true`. Implementation `0x93FA553A…52d5`, code hash `0x9814915e…f003e`, unchanged. No evidence written; that waits for owner confirmation of `--write-evidence`.
+- `pnpm verify:vaults`:
+  - First run at block 12284171: `unavailable`. `ROCKAWAYX_USDC_HIGH_YIELD_DEPOSIT_VAULT_BATCHER` reported no code together with a transport failure.
+  - Rechecked read-only on three RPCs: 21,987 bytes of code, nonce 1. The first result was a transient RPC answer, correctly classed `unavailable`, not `inconsistent`.
+  - Rerun at block 12284191: **consistent**, 15/15 vaults accept deposits. Steakhouse Confidential Prime USDC is consistent and accepting, with deposit batch 2102 and redeem batch 2100, not paused.
+- `/agents` live vault panel under `pnpm dev`:
+  - The first attempt never finished: the route did ~294 sequential reads at ~2 s per call (90 s–3.1 min), and the panel stayed on "Loading".
+  - Fix: new `assessConfidentialVaultCatalog`, with bounded concurrency (8 in the route) and an overall deadline (60 s). On timeout it throws, so the result is never cached, and the panel shows `unavailable: RPC_TIMEOUT`. `verify:vaults` uses the same function without a deadline.
+  - JSON-RPC batching was measured and rejected: batched requests timed out on this provider.
+  - After the fix, two headless text reads (no screenshots) showed "Live status: matches registry at Sepolia block 12284270" and "…12284273" after 39 s and 31 s, with 15 rows and Steakhouse Confidential Prime USDC "Matches registry · open batch". The production caching path (`next start`) was not timed.
+- Browser tests set `SEPOLIA_RPC_URL=http://127.0.0.1:9/` for the Playwright web server. This exercises the real "invalid server RPC → unavailable" path, so the browser suite no longer depends on an external RPC.
+- Evidence overwrite fixed: `verify:zama` and `verify:swap` now write only with `--write-evidence`. Writes merge: `retainedRecords` keeps assets that are no longer observed, and `history` keeps previous swap observations (`scripts/lib/evidence.ts`, `tests/evidence-write.test.ts`). Both scripts ran without the flag: zama passed; swap was `deployed-proxy` at block 12284265 with the implementation unchanged; `docs/evidence` stayed untouched.
+- Checks: `typecheck`, `lint`, `format:check`, `forge fmt --check`, `test:contracts` **72/72**; fresh Anvil + `local:deploy` + `LOCAL_INTEGRATION=1 pnpm test` **188/188** in 31 files; `rm -rf apps/web/.next && pnpm build --force`; `test:browser` **19/19**.

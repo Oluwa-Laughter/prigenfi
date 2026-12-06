@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import { type Address, getAddress } from "viem";
 import {
   assessConfidentialVault,
+  assessConfidentialVaultCatalog,
   type ConfidentialVaultCatalogEntry,
   type ConfidentialVaultReader,
   deriveConfidentialVaultCatalog,
+  VaultCatalogTimeout,
   VaultReadReverted,
   type ZamaRegistrySnapshot,
 } from "../packages/shared/src/confidential-vaults";
@@ -247,5 +249,64 @@ describe("confidential vault assessment (stub reader)", () => {
     const result = await assessConfidentialVault(reader(state(), true), entry);
     expect(result.status).toBe("unavailable");
     expect(result.acceptsDeposits).toBe(false);
+  });
+  it("assesses a catalog in order with bounded concurrency", async () => {
+    const vaults = Array.from({ length: 7 }, (_, i) => ({
+      ...entry,
+      id: `v${i}`,
+    }));
+    let inFlight = 0;
+    let peak = 0;
+    const base = reader(state());
+    const slow: ConfidentialVaultReader = {
+      hasCode: async (address) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight -= 1;
+        return address === A(9) || base.hasCode(address);
+      },
+      read: base.read,
+    };
+    const result = await assessConfidentialVaultCatalog(
+      slow,
+      { router: A(9), vaults },
+      { concurrency: 2 },
+    );
+    expect(result.results.map((r) => r.id)).toEqual(vaults.map((v) => v.id));
+    expect(result.status).toBe("consistent");
+    expect(result.routerHasCode).toBe(true);
+    expect(result.executionAllowed).toBe(false);
+    // Router probe plus at most 2 vault workers (each probes one address at a time).
+    expect(peak).toBeLessThanOrEqual(3);
+
+    const noRouter = await assessConfidentialVaultCatalog(reader(state()), {
+      router: A(9),
+      vaults,
+    });
+    expect(noRouter.status).toBe("inconsistent");
+    await expect(
+      assessConfidentialVaultCatalog(
+        reader(state()),
+        { router: A(9), vaults },
+        {
+          concurrency: 0,
+        },
+      ),
+    ).rejects.toThrow("INVALID_CONCURRENCY");
+  });
+
+  it("times out as a whole instead of returning a partial verdict", async () => {
+    const hang: ConfidentialVaultReader = {
+      hasCode: () => new Promise(() => {}),
+      read: () => new Promise(() => {}),
+    };
+    await expect(
+      assessConfidentialVaultCatalog(
+        hang,
+        { router: A(9), vaults: [entry] },
+        { deadlineMs: 30 },
+      ),
+    ).rejects.toBeInstanceOf(VaultCatalogTimeout);
   });
 });

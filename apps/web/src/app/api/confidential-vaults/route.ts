@@ -3,11 +3,12 @@ import { unstable_cache } from "next/cache";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import {
-  assessConfidentialVault,
+  assessConfidentialVaultCatalog,
   CONFIDENTIAL_VAULT_CHAIN_ID,
   CONFIDENTIAL_VAULT_RISK_NOTES,
   type ConfidentialVaultAssessment,
   confidentialVaultReaderFromClient,
+  VaultCatalogTimeout,
 } from "@prigenfi/shared/confidential-vaults";
 import {
   PINNED_CONFIDENTIAL_VAULT_CATALOG,
@@ -50,20 +51,18 @@ const liveCheck = unstable_cache(
       return { status: "unavailable", reason: "WRONG_CHAIN" };
     const blockNumber = await client.getBlockNumber();
     const reader = confidentialVaultReaderFromClient(client, blockNumber);
-    const routerHasCode = await reader.hasCode(catalog.router);
-    const results: ConfidentialVaultAssessment[] = [];
-    for (const vault of catalog.vaults)
-      results.push(await assessConfidentialVault(reader, vault));
+    // Bounded concurrency and an overall deadline: a slow or rate-limited RPC
+    // yields "unavailable: RPC_TIMEOUT" (thrown, so it is never cached), not a
+    // multi-minute request or a partial verdict.
+    const assessed = await assessConfidentialVaultCatalog(reader, catalog, {
+      concurrency: 8,
+      deadlineMs: 60_000,
+    });
     return {
-      status:
-        !routerHasCode || results.some((r) => r.status === "inconsistent")
-          ? "inconsistent"
-          : results.some((r) => r.status === "unavailable")
-            ? "unavailable"
-            : "consistent",
+      status: assessed.status,
       blockNumber: blockNumber.toString(),
-      routerHasCode,
-      results,
+      routerHasCode: assessed.routerHasCode,
+      results: assessed.results,
       checkedAt: new Date().toISOString(),
     };
   },
@@ -85,9 +84,15 @@ export async function GET() {
     else {
       try {
         live = await liveCheck();
-      } catch {
+      } catch (error) {
         // Do not disclose the private RPC endpoint or exception text.
-        live = { status: "unavailable", reason: "RPC_UNAVAILABLE" };
+        live = {
+          status: "unavailable",
+          reason:
+            error instanceof VaultCatalogTimeout
+              ? "RPC_TIMEOUT"
+              : "RPC_UNAVAILABLE",
+        };
       }
     }
   }

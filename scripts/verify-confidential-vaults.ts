@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import {
-  assessConfidentialVault,
+  assessConfidentialVaultCatalog,
   CONFIDENTIAL_VAULT_CHAIN_ID,
   confidentialVaultReaderFromClient,
   deriveConfidentialVaultCatalog,
@@ -67,18 +67,14 @@ if (chainId !== CONFIDENTIAL_VAULT_CHAIN_ID)
   throw new Error(`WRONG_CHAIN: ${chainId}`);
 const blockNumber = await client.getBlockNumber();
 const reader = confidentialVaultReaderFromClient(client, blockNumber);
-const routerHasCode = await reader.hasCode(catalog.router);
-const results = [];
-for (const vault of catalog.vaults)
-  results.push(await assessConfidentialVault(reader, vault));
+// Same bounded assessor as the web route; the CLI has no overall deadline.
+const { status, routerHasCode, results } = await assessConfidentialVaultCatalog(
+  reader,
+  catalog,
+);
 
 const summary = {
-  status:
-    !routerHasCode || results.some((r) => r.status === "inconsistent")
-      ? "inconsistent"
-      : results.some((r) => r.status === "unavailable")
-        ? "unavailable"
-        : "consistent",
+  status,
   chainId,
   blockNumber: blockNumber.toString(),
   source,

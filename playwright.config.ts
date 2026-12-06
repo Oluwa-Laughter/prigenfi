@@ -24,5 +24,10 @@ export default defineConfig({
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
+    // Browser tests must not depend on an external Sepolia RPC from
+    // apps/web/.env.local. A non-https value deterministically exercises the
+    // real "server RPC invalid -> live status unavailable" path (process env
+    // wins over .env files in Next.js).
+    env: { SEPOLIA_RPC_URL: "http://127.0.0.1:9/" },
   },
 });

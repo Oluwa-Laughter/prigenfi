@@ -18,7 +18,7 @@ A read-only Sepolia JSON-RPC observation at block **12091125** confirmed:
 
 These findings establish only that a registry-listed UUPS proxy and implementation are deployed at the observed block. No swap ABI, pair listing, encrypted lifecycle, quote maker eligibility, upgrade authority, access control, liquidity, user consent or end-to-end confidential transaction has yet been independently verified. The execution gate stays closed.
 
-`pnpm verify:swap:source` is a deterministic offline registry integrity test; `pnpm verify:swap` rechecks the live chain and records a new public observation. The workspace `/privacy` panel uses an isolated, cached read-only API and reports failures honestly. Tests cover wrong-chain responses, missing implementation, malformed storage, invalid UUID and absent bytecode.
+`pnpm verify:swap:source` is a deterministic offline registry integrity test; `pnpm verify:swap` rechecks the live chain and prints the observation; with `-- --write-evidence` it records it in `docs/evidence/confidential-swap-sepolia.json`, moving the previous observation into `history`. The workspace `/privacy` panel uses an isolated, cached read-only API and reports failures honestly. Tests cover wrong-chain responses, missing implementation, malformed storage, invalid UUID and absent bytecode.
 
 ## Engineering checklist
 
