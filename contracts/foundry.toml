@@ -7,7 +7,16 @@ evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 fs_permissions = [{ access = "read", path = "./test/fixtures" }]
-remappings = ["@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/", "@openzeppelin/contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/"]
+remappings = [
+  "@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
+  # Zama FHEVM library and local cleartext FHEVM mock stack (tests only). Pinned in package.json;
+  # provenance in docs/AGENT_EXECUTION_BUDGET.md. forge-std is used ONLY by TestFhevm-based tests.
+  "@fhevm/solidity/=../node_modules/@fhevm/solidity/",
+  "@fhevm/forge/=../node_modules/@fhevm/forge/src/",
+  "encrypted-types/=../node_modules/encrypted-types/",
+  "forge-std/=../node_modules/forge-std/src/",
+]
 [fuzz]
 runs = 512
 [invariant]
