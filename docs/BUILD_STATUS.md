@@ -470,3 +470,14 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
     - On a fresh database `prigenfi_merge_20261206` in the same container, as in CI: migrate + `test:agent-accounts`, `test:profile-mcp`, `test:proposals` all **PASS**, with no 64-hex strings in the server log.
   - New Anvil + `local:deploy` + fresh database `prigenfi_browser_20261206` + `LOCAL_INTEGRATION=1 pnpm test:browser` **33/33**.
 - Left in place, all local and disposable: Postgres role and database `prigenfi_track_a`, databases `prigenfi_merge_20261206` and `prigenfi_browser_20261206`, and the Track A worktree and branch.
+
+## December 6–7, 2026 — Master B v2 phase S1: Zama cUSDCMock lifecycle on Sepolia — **passed**
+
+- Mint → exact approve → shield → decryption permit + decrypt → encrypted `confidentialTransfer` → unwrap → `finalizeUnwrap` all ran from the owner's test wallet `0xFcb3…5AC6` on Sepolia. Every receipt and event was re-read read-only. Hashes, blocks and per-step checks are in `docs/ZAMA_INTEGRATION.md`. No amounts or balances are recorded; the decrypt check prints only "equals expected: true".
+- Signing: the owner's Foundry keystore through the encrypted transfer (`0xc27b8fc2…`, block 12284760). On 2026-12-07 the owner put the test key in the git-ignored `.env` (now mode 600) and asked for an unattended run. The unwrap (`0xceb1d08a…`, 12289338) and finalize (`0x597f0814…`, 12289340) were then signed by a git-excluded local helper, restricted to Sepolia and the cUSDCMock wrapper. The key was never printed or committed. This deviates from the AGENTS.md rule "never use keys"; the deviation is the owner's explicit instruction and is recorded here.
+- New `scripts/zama-owner-session.ts` (decrypt / transfer / unshield). It holds no key: signatures and transactions go through handoff files.
+- Failures along the way:
+  - The early signature checks hashed `uint256` fields as strings, so I wrongly told the owner their correct `cast wallet sign --data --from-file` signature was wrong, and asked for a `--no-hash` digest the SDK then rejected.
+  - Two transfer attempts died on relayer `ETIMEDOUT`, caused by the IPv6/happy-eyeballs race on this host. Fixed with `ipv4first`, a 2 s attempt timeout and bounded pre-handoff retries.
+  - A reboot between the transfer and the unshield wiped the scratch handoff directory. The transfer had already landed and was found on-chain.
+- Not done: recipient-side decrypt on `0x667a…` (no key or permit for that address); `verify:swap:quorum --write-evidence` (owner never confirmed).

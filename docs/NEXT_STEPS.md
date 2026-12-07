@@ -11,7 +11,7 @@ Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`
 1. ~~**Real ERC-4337 flow on Anvil**~~ done 2026-12-05: pinned, reproducibly verified EntryPoint v0.8.0; signed ECDSA and P-256 UserOperations through `handleOps`; no impersonation in the Foundry account suites. Follow-ups: convert the three older TypeScript live tests; evaluate v0.9 (OpenZeppelin's default) once a verified artifact exists.
 2. **Account-wide policy hook**: deny forbidden selectors and self-targeting for every executor, not only `SessionCallExecutor`.
 3. **Guardian recovery with a time delay** and a deterministic factory; then independent review of `contracts/src/accounts/*` (owner action).
-4. **Milestone 3 (owner-blocked):** Zama Sepolia lifecycle with the test wallet; ConfidentialSwap RFQ ABI and pairs from Zama.
+4. **Milestone 3:** ~~Zama Sepolia token lifecycle with the test wallet~~ done 2026-12-07 (`docs/ZAMA_INTEGRATION.md`). Remaining: the confidential vault deposit → claim → redeem lifecycle (Master B S2); ConfidentialSwap RFQ ABI and pairs from Zama. **Owner:** remove `PRIVATE_KEY` from `.env` once Master B ends, and treat that test key as exposed to local tooling.
 5. **Milestone 4 (in progress):** typed proposals, policy, migration 0006, `/api/proposals`, the `/agents` inbox and four MCP tools merged 2026-12-06 (`docs/AGENT_ORCHESTRATION.md`). Remaining:
    - the owner-signed deposit itself (SDK `prepareDeposit`, signed in the owner's wallet);
    - a place on the append-only trail for owner-supplied tx-hash evidence (Master B phase S3);
