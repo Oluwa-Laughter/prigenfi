@@ -64,6 +64,8 @@ jobs:
           version: v1.8.1
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: No signing keys or seed phrases in any env file
+        run: pnpm env:check --all
       - name: Verify pinned official Zama Sepolia registry snapshot
         run: pnpm verify:swap:source
       - name: Compile contracts and verify generated artifacts

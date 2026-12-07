@@ -206,3 +206,41 @@ export function parseEnvFile(text: string): Record<string, string> {
   }
   return env;
 }
+
+export type EnvFileFinding = { file: string; name: string; reason: string };
+
+const RAW_KEY_VALUE = /^(?:0x)?[0-9a-fA-F]{64}$/;
+/** Names whose 64-hex value is expected and is not a signing key. */
+const HEX_SECRET_ALLOWED = new Set(["PRIGENFI_AUTH_PROOF_KEY"]);
+const KEY_LIKE_NAME =
+  /(PRIVATE_?KEY|MNEMONIC|SEED_?PHRASE|DEPLOYER_?KEY|SIGNER_?KEY|WALLET_?KEY|(^|_)PK$|KEYSTORE_?PASSWORD)/i;
+
+function looksLikeMnemonic(value: string): boolean {
+  const words = value.trim().split(/\s+/);
+  return (
+    [12, 15, 18, 21, 24].includes(words.length) &&
+    words.every((w) => /^[a-z]{3,8}$/.test(w))
+  );
+}
+
+/**
+ * `pnpm env:check --all`: scan env files for signing material. Fails on any
+ * key-like variable NAME (even when empty) and on values shaped like a raw
+ * 32-byte key or a seed phrase. Reports file and variable names only.
+ */
+export function scanEnvFilesForKeys(
+  files: { file: string; text: string }[],
+): EnvFileFinding[] {
+  const findings: EnvFileFinding[] = [];
+  for (const { file, text } of files) {
+    for (const [name, value] of Object.entries(parseEnvFile(text))) {
+      if (KEY_LIKE_NAME.test(name))
+        findings.push({ file, name, reason: "KEY_LIKE_VARIABLE_NAME" });
+      else if (RAW_KEY_VALUE.test(value) && !HEX_SECRET_ALLOWED.has(name))
+        findings.push({ file, name, reason: "VALUE_LOOKS_LIKE_PRIVATE_KEY" });
+      else if (looksLikeMnemonic(value))
+        findings.push({ file, name, reason: "VALUE_LOOKS_LIKE_SEED_PHRASE" });
+    }
+  }
+  return findings;
+}

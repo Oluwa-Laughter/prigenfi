@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assessOperatorEnvironment,
   parseEnvFile,
+  scanEnvFilesForKeys,
 } from "../scripts/env-check-core";
 
 const SECRET_VALUES = [
@@ -122,5 +123,56 @@ describe("operator environment check", () => {
         "# comment\nexport A=1\nB='two words'\nC=\"3\"\n  \nnot a line\nD=$(rm -rf /)",
       ),
     ).toEqual({ A: "1", B: "two words", C: "3", D: "$(rm -rf /)" });
+  });
+});
+
+describe("env:check --all signing-material scan", () => {
+  const fakeKey = "ab".repeat(32);
+  const phrase = Array.from({ length: 12 }, () => "word").join(" ");
+  it("fails on key-like names even when empty, and never returns values", () => {
+    const findings = scanEnvFilesForKeys([
+      {
+        file: ".env",
+        text: `PRIVATE_KEY=\nDEPLOYER_KEY=${fakeKey}\nexport MNEMONIC="${phrase}"\nETH_PK=1\n`,
+      },
+    ]);
+    expect(findings.map((f) => f.name)).toEqual([
+      "PRIVATE_KEY",
+      "DEPLOYER_KEY",
+      "MNEMONIC",
+      "ETH_PK",
+    ]);
+    expect(JSON.stringify(findings)).not.toContain(fakeKey);
+    expect(JSON.stringify(findings)).not.toContain("word");
+  });
+  it("flags raw-key and seed-phrase values under innocent names", () => {
+    const findings = scanEnvFilesForKeys([
+      {
+        file: "apps/web/.env.local",
+        text: `HELPER=0x${fakeKey}\nNOTE=${phrase}\n`,
+      },
+    ]);
+    expect(findings).toEqual([
+      {
+        file: "apps/web/.env.local",
+        name: "HELPER",
+        reason: "VALUE_LOOKS_LIKE_PRIVATE_KEY",
+      },
+      {
+        file: "apps/web/.env.local",
+        name: "NOTE",
+        reason: "VALUE_LOOKS_LIKE_SEED_PHRASE",
+      },
+    ]);
+  });
+  it("accepts the auth proof key and ordinary configuration", () => {
+    expect(
+      scanEnvFilesForKeys([
+        {
+          file: "apps/web/.env.local",
+          text: `PRIGENFI_AUTH_PROOF_KEY=${fakeKey}\nPRIGENFI_AUTH_CHAIN_ID=11155111\nSEPOLIA_RPC_URL=https://rpc.example/v3/abc\nPRIGENFI_DATABASE_URL=postgres://u:p@h/db\n`,
+        },
+      ]),
+    ).toEqual([]);
   });
 });
