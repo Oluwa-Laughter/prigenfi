@@ -14,8 +14,20 @@ TARGETS = {
     'PrigenAccountPrototype': 'contracts/src/accounts/PrigenAccountPrototype.sol',
     'SessionCallExecutor': 'contracts/src/accounts/SessionCallExecutor.sol',
     'PrigenAgileAccountPrototype': 'contracts/src/accounts/PrigenAgileAccountPrototype.sol',
+    'PrigenAccountPolicyHook': 'contracts/src/accounts/PrigenAccountPolicyHook.sol',
+    'PrigenRecoverableAccountPrototype': 'contracts/src/accounts/PrigenRecoverableAccountPrototype.sol',
+    'PrigenAccountFactory': 'contracts/src/accounts/PrigenAccountFactory.sol',
+    'ConfidentialVaultDepositExecutor': 'contracts/src/accounts/ConfidentialVaultDepositExecutor.sol',
 }
-TIMESTAMP_TRIAGED = {'contracts/src/AgentVault.sol', 'contracts/src/accounts/SessionCallExecutor.sol'}
+TIMESTAMP_TRIAGED = {
+    'contracts/src/AgentVault.sol',
+    'contracts/src/accounts/SessionCallExecutor.sol',
+    'contracts/src/accounts/PrigenRecoverableAccountPrototype.sol',
+    'contracts/src/accounts/ConfidentialVaultDepositExecutor.sol',
+}
+HOOK = 'contracts/src/accounts/PrigenAccountPolicyHook.sol'
+FACTORY = 'contracts/src/accounts/PrigenAccountFactory.sol'
+DEPOSIT = 'contracts/src/accounts/ConfidentialVaultDepositExecutor.sol'
 SOLC = os.environ.get('PRIGENFI_SLITHER_SOLC', '.venv/bin/solc')
 
 
@@ -29,6 +41,35 @@ def is_triaged(finding):
     if finding['check'] == 'dead-code' and finding['impact'] == 'Informational':
         return files == {'contracts/src/accounts/PrigenAccountPrototype.sol'} and \
             'PrigenAccountPrototype._rawSignatureValidation(bytes32,bytes)' in finding['description']
+    description = finding['description']
+    first_line = description.splitlines()[0]
+    # Bounded loops (3 isModuleInstalled reads, 4 gas-capped probes) over the account and the target.
+    if finding['check'] == 'calls-loop' and finding['impact'] == 'Low':
+        return files == {HOOK} and 'PrigenAccountPolicyHook._isModule(address,address)' in first_line
+    # The module-type probe uses assembly only to cap return data at 32 bytes (no return bomb).
+    if finding['check'] == 'assembly' and finding['impact'] == 'Informational':
+        return files == {HOOK} and 'PrigenAccountPolicyHook._probeModuleType(address,uint256)' in first_line
+    # CREATE2 runs the account constructor (hook onInstall) before the creation event; nothing to re-enter.
+    if finding['check'] == 'reentrancy-events' and finding['impact'] == 'Low':
+        return files == {FACTORY} and 'PrigenAccountFactory.createAccount(' in first_line
+    if finding['check'] == 'too-many-digits' and finding['impact'] == 'Informational':
+        return files == {FACTORY} and 'PrigenAccountFactory._initCode(' in first_line
+    # Intentional floor: the budget period start is aligned to whole periods.
+    if finding['check'] == 'divide-before-multiply' and finding['impact'] == 'Medium':
+        return files == {DEPOSIT} and 'ConfidentialVaultDepositExecutor._clampToBudget(' in first_line
+    # The only "external calls" are FHE library calls into the Zama FHEVM executor/ACL protocol
+    # contracts; executeJoin is nonReentrant and the account call happens after all state writes.
+    if finding['check'] == 'reentrancy-no-eth' and finding['impact'] == 'Medium':
+        if files != {DEPOSIT} or 'ConfidentialVaultDepositExecutor._clampToBudget(' not in first_line:
+            return False
+        calls = description.split('External calls:')[1].split('State variables written')[0]
+        return all(line.strip().startswith('-') and 'FHE.' in line for line in calls.strip().splitlines())
+    # FHE.allow*/allowTransient return their input handle; executeFromExecutor results are unused by design.
+    if finding['check'] == 'unused-return' and finding['impact'] == 'Medium':
+        return files == {DEPOSIT} and any(
+            marker in first_line for marker in ['by FHE.allow(', 'by FHE.allowThis(', 'by FHE.allowTransient(',
+                                                'by IERC7579Execution(account).executeFromExecutor(']
+        )
     return False
 
 
@@ -38,7 +79,8 @@ for name, path in TARGETS.items():
     process = subprocess.run([
         '.venv/bin/slither', path,
         '--compile-force-framework', 'solc', '--solc', SOLC,
-        '--solc-remaps', '@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/',
+        '--solc-remaps', '@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/ '
+        '@fhevm/solidity/=node_modules/@fhevm/solidity/ encrypted-types/=node_modules/encrypted-types/',
         '--filter-paths', 'node_modules', '--json', str(report),
     ], env={**os.environ, 'SOLC_VERSION': '0.8.30'}, capture_output=True, text=True)
     log = process.stdout + process.stderr
@@ -53,6 +95,6 @@ for name, path in TARGETS.items():
         if not is_triaged(finding):
             print(finding['description'])
             raise SystemExit(f'{name}: untriaged security finding')
-    summary.append({'target': name, 'detectors': 102, 'findings': len(findings), 'triage': 'documented-timestamps-and-oz-virtual-dispatch-only'})
+    summary.append({'target': name, 'detectors': 102, 'findings': len(findings), 'triage': 'documented-in-is_triaged'})
 print(json.dumps(summary, indent=2))
 (report_dir / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')

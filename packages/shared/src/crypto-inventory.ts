@@ -185,6 +185,57 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
       "Sessions are short (<=7 days) and narrow, which limits exposure; move agents to smart-account callers with agile signers once Ethereum supports post-quantum transaction authentication.",
   },
   {
+    id: "guardian-recovery-signatures",
+    layer: "account",
+    primitive:
+      "ERC-7913 guardian signatures (ECDSA, ERC-1271, P-256 verifier) over an EIP-712 recovery request",
+    use: "Time-delayed guardian recovery of the owner signer set in the v0.3 account prototype",
+    owner: "prigenfi",
+    status: "crypto-agile",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "contracts/src/accounts/PrigenRecoverableAccountPrototype.sol",
+      contains: "areValidSignaturesNow",
+    },
+    migration:
+      "Guardians are ERC-7913 signers, so they can move to a reviewed post-quantum verifier with setGuardians; the EIP-712 digest itself is hash-based.",
+  },
+  {
+    id: "deposit-session-caller",
+    layer: "agent",
+    primitive:
+      "Agent EOA transaction signature (secp256k1 ECDSA) checked as msg.sender",
+    use: "Agent calls to ConfidentialVaultDepositExecutor.executeJoin",
+    owner: "ethereum",
+    status: "quantum-vulnerable",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "contracts/src/accounts/ConfidentialVaultDepositExecutor.sol",
+      contains: "executeJoin",
+    },
+    migration:
+      "Sessions are at most 30 days, call-limited and budget-bounded; move agents to smart-account callers with agile signers once Ethereum supports post-quantum transaction authentication.",
+  },
+  {
+    id: "agent-encrypted-budget",
+    layer: "agent",
+    primitive:
+      "TFHE euint64 budget and spent handles compared with FHE.le and FHE.select",
+    use: "Encrypted per-period spending budget of an agent deposit session (local FHEVM mocks only)",
+    owner: "zama",
+    status: "quantum-resistant-lattice",
+    harvestNowDecryptLater: true,
+    evidence: {
+      kind: "repo",
+      file: "contracts/src/accounts/ConfidentialVaultDepositExecutor.sol",
+      contains: "FHE.select",
+    },
+    migration:
+      "Inherits the Zama TFHE parameter claim; budgets are public ciphertexts forever, so track Zama parameter updates.",
+  },
+  {
     id: "ethereum-transactions",
     layer: "integrity",
     primitive: "secp256k1 ECDSA transaction signatures",
