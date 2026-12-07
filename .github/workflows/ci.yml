@@ -23,6 +23,7 @@ jobs:
       PRIGENFI_AUTH_RPC_URL: "http://127.0.0.1:8545"
       AGENT_AUTH_TEST_URL: "http://127.0.0.1:3000"
       PRIGENFI_MCP_HTTP_ENABLED: "true"
+      PRIGENFI_MCP_OAUTH_ENABLED: "true"
       PRIGENFI_PUBLIC_MCP_ENABLED: "true"
     services:
       postgres:
@@ -108,6 +109,7 @@ jobs:
           pnpm test:agent-accounts
           pnpm test:profile-mcp
           pnpm test:proposals
+          pnpm test:mcp-oauth
       - name: Browser installation
         # Ubuntu-hosted runners normally have chromium shared libraries already.
         # Avoid apt-get --with-deps DNS failures caused by runner package mirrors.
