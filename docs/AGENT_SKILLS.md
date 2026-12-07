@@ -36,10 +36,12 @@ References: [Agent Skills open standard](https://agentskills.io/), [Codex skill 
 
 ## Public installable research skill library — November 11, 2026
 
-A user or developer no longer needs to clone the repository to obtain basic PrigenFi skills. Three **instruction-only** Agent Skills-standard packages are published as plain markdown in the deployed site's static assets:
+A user or developer no longer needs to clone the repository to obtain basic PrigenFi skills. Five **instruction-only** Agent Skills-standard packages are published as plain markdown in the deployed site's static assets:
 
 - `/skills/prigenfi-market-diligence/SKILL.md` — onchain market diligence, with scope-first, real-source integrity checks. The deployed copy matches the repository-maintained skill.
 - `/skills/prigenfi-defi-risk/SKILL.md` — onchain spot, lending, staking, liquidity and token contract risks, including unknowns and provenance.
 - `/skills/prigenfi-confidential-readiness/SKILL.md` — separate verified encrypted-token metadata from unverified confidential trading/execution readiness.
+- `/skills/prigenfi-confidential-vault-allocation/SKILL.md` — read the pinned confidential vault catalog, live status, batch states and risk notes, and propose an allocation with a `small`/`medium` sizing hint, never an amount (added December 7, 2026).
+- `/skills/prigenfi-proposal-writing/SKILL.md` — write sourced, typed proposals for owner review: no amounts, calldata or keys; idempotent retries; `proposal_list`/`agent_proposal_status` follow-up; approval is agreement only (added December 7, 2026).
 
 A machine-readable catalog is provided at `/skills/index.json`. Download one SKILL.md into the host's documented skills directory or load its HTTPS URL through a compatible host. Review all instructions before use. No scripts are shipped or executed; these are not wallets, model weights, signatures, token decryption or trading operators. The hosted public MCP research endpoint is independently operator-enabled and globally rate-limited; a skill remains readable even when MCP is disabled. Research rejection from a wallet-scoped MCP profile must never be bypassed via a broader public MCP server.
