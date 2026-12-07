@@ -94,7 +94,7 @@ Parity is enforced three ways: `tests/session-permission.test.ts` parses the Sol
 
 1. ~~Review the OZ 5.6.0→5.6.1 diff~~ done 2026-12-05 (no behavioural change; see above). Seek an independent review of this composition and module before any Sepolia deployment.
 2. ~~Real ERC-4337 flow on Anvil~~ done 2026-12-05 for both Foundry account suites plus one live test (above). Remaining: convert the older TypeScript live tests and evaluate EntryPoint v0.9 once a verified artifact exists.
-3. ~~Owner recovery/rotation~~ prototyped in v0.2 (threshold ERC-7913 signers, `rotateSigner`); remaining: time-delayed guardian recovery and a factory with deterministic addresses.
-4. A hook enforcing account-wide invariants (e.g. deny forbidden selectors for every executor, not only this one).
-5. Connect to the Milestone 3 venue: session target and selector restricted to a verified confidential venue, plus an encrypted budget.
+3. ~~Owner recovery/rotation~~ prototyped in v0.2 (threshold ERC-7913 signers, `rotateSigner`). ~~Time-delayed guardian recovery and a deterministic factory~~ prototyped 2026-12-07 in `PrigenRecoverableAccountPrototype` (v0.3) and `PrigenAccountFactory`; see `docs/AGENT_EXECUTION_BUDGET.md`.
+4. ~~A hook enforcing account-wide invariants~~ prototyped 2026-12-07 as `PrigenAccountPolicyHook` (every executor, every execution path); see `docs/AGENT_EXECUTION_BUDGET.md`.
+5. Connect to the Milestone 3 venue. First slice 2026-12-07: `ConfidentialVaultDepositExecutor` restricts a session to `join` on owner-whitelisted deposit batchers inside an encrypted per-period budget, tested on local FHEVM mocks only (`docs/AGENT_EXECUTION_BUDGET.md`). Not reviewed; no Sepolia deployment until independent review.
 6. Backend: persist owner-approved session grants as audit records (never as authority), and show them on `/agents` only after on-chain confirmation.
