@@ -29,7 +29,7 @@ Only local Anvil chain 31337 deployment occurred. Addresses are in ignored `.loc
 
 ## Zama evidence and limits
 
-SDK and React SDK are pinned to 3.7.1. Official SDK AGENTS, LLM index, versioned API declarations and react-wagmi example informed integration. The frontend uses ZamaProvider plus official shield, permit, balance, confidential transfer, unshield and recovery hooks; the core facade calls Token/WrappedToken methods. No custom encryption or legacy relayer package is imported by application code.
+SDK and React SDK were pinned to 3.7.1 at the time of this report (3.9.2 since 2026-12-07). Official SDK AGENTS, LLM index, versioned API declarations and react-wagmi example informed integration. The frontend uses ZamaProvider plus official shield, permit, balance, confidential transfer, unshield and recovery hooks; the core facade calls Token/WrappedToken methods. No custom encryption or legacy relayer package is imported by application code.
 
 At Sepolia block 12083183, real RPC reads verified wrapper and underlying deployed code, exact underlying addresses, six public/confidential decimals and rate 1 for cUSDCMock/cUSDTMock. `docs/evidence/zama-registry.json` records the values and verification timestamps. The UI verifies metadata before enabling operations.
 

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@zama-fhe/sdk": "3.7.1",
+    "@zama-fhe/sdk": "3.9.2",
     "viem": "2.57.16",
     "@prigenfi/shared": "workspace:*"
   }

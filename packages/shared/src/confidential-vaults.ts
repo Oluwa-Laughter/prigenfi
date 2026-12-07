@@ -585,3 +585,26 @@ export function confidentialVaultReaderFromClient(
     },
   };
 }
+
+/**
+ * The SDK `Vault` shape (`@zama-fhe/sdk/vaults` 3.9.x `defineVault`) for one
+ * pinned catalog entry: only active batchers take joins. Kept free of the SDK
+ * import so shared code stays dependency-light; the shape is structural.
+ */
+export type SdkVaultShape = {
+  id: string;
+  chainId: number;
+  batchers: { deposit: Address[]; redeem: Address[] };
+};
+export function sdkVaultFromCatalog(
+  entry: ConfidentialVaultCatalogEntry,
+  chainId: number = CONFIDENTIAL_VAULT_CHAIN_ID,
+): SdkVaultShape {
+  const active = (list: ConfidentialVaultBatcher[]) =>
+    list.filter((b) => !b.retired).map((b) => b.address);
+  const deposit = active(entry.depositBatchers);
+  const redeem = active(entry.redeemBatchers);
+  if (deposit.length === 0 || redeem.length === 0)
+    throw new Error(`NO_ACTIVE_BATCHER ${entry.id}`);
+  return { id: entry.id, chainId, batchers: { deposit, redeem } };
+}

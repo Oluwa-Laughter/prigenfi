@@ -99,6 +99,8 @@ export function verifyDepositEvidence(input: {
     "confidentialAsset" | "confidentialShare" | "depositBatchers"
   >;
   receipt: EvidenceReceipt;
+  /** The pinned vault router; a group or router join targets it. */
+  router?: Address;
 }):
   | { ok: true; evidence: VerifiedEvidence }
   | { ok: false; reason: EvidenceRejection } {
@@ -129,11 +131,20 @@ export function verifyDepositEvidence(input: {
     );
     if (!granted) return { ok: false, reason: "EXPECTED_EVENT_MISSING" };
   } else if (step === "deposit-join") {
-    if (!batchers.some((b) => same(target, b)))
+    // SDK 3.7: batcher.join after an operator grant. SDK 3.9: one
+    // confidentialTransferAndCall on the confidential asset (single vault)
+    // or the pinned router (group). Either way the deposit batcher must emit
+    // Joined for the owner in this receipt.
+    const joinTargets = [
+      ...batchers,
+      vault.confidentialAsset.address,
+      ...(input.router ? [input.router] : []),
+    ];
+    if (!joinTargets.some((t) => same(target, t)))
       return { ok: false, reason: "WRONG_TARGET" };
     const joined = receipt.logs.find(
       (log) =>
-        same(log.address, target as string) &&
+        batchers.some((b) => same(log.address, b)) &&
         same(log.topics[0], JOINED_TOPIC) &&
         same(topicAddress(log.topics[2]), owner),
     );

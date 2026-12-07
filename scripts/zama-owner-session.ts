@@ -20,10 +20,11 @@ import { memoryStorage, ZamaSDK } from "@zama-fhe/sdk";
 import { sepolia as sepoliaFhe, type FheChain } from "@zama-fhe/sdk/chains";
 import { node } from "@zama-fhe/sdk/node";
 import { createConfig } from "@zama-fhe/sdk/viem";
-import { BatchState, createVault } from "@zama-fhe/sdk/vaults";
+import { type BatchRef, createVaultClient } from "@zama-fhe/sdk/vaults";
 import { confidentialAssets } from "../packages/shared/src";
 import {
   deriveConfidentialVaultCatalog,
+  sdkVaultFromCatalog,
   type ZamaRegistrySnapshot,
 } from "../packages/shared/src/confidential-vaults";
 
@@ -51,9 +52,9 @@ import {
  * Confidential vault commands (vault picked by catalog id from the pinned,
  * hash-checked registry; single vault, no group):
  *   ... vault-deposit --vault <id> --amount <units>     join the deposit batch
- *   ... vault-status  --vault <id> --side deposit|redeem --batch <id>   read-only
+ *   ... vault-status  --vault <id> --side deposit|redeem --batcher <addr> --batch <id>   read-only
  *   ... vault-dispatch --vault <id> --side deposit|redeem   permissionless dispatch
- *   ... vault-claim   --vault <id> --side deposit|redeem --batch <id>
+ *   ... vault-claim   --vault <id> --side deposit|redeem --batcher <addr> --batch <id>
  *   ... vault-redeem-all --vault <id>                   redeem every share held
  * Joins report only whether the decrypted joined amount equals the request.
  */
@@ -262,17 +263,12 @@ async function pinnedVault() {
     JSON.parse(raw.toString("utf8")) as ZamaRegistrySnapshot,
   ).vaults.find((v) => v.id === id);
   if (!entry) throw new Error(`UNKNOWN_VAULT ${id}`);
-  const deposit = entry.depositBatchers.find((b) => !b.retired);
-  const redeem = entry.redeemBatchers.find((b) => !b.retired);
-  if (!deposit || !redeem) throw new Error("NO_ACTIVE_BATCHER");
-  const vault = createVault(sdk, {
-    vault: entry.vault,
-    depositBatcher: deposit.address,
-    redeemBatcher: redeem.address,
-  });
-  // The SDK cross-checks both batchers against the vault before any write.
-  await vault.vaultAddress();
-  return { entry, vault };
+  // SDK 3.9.x: a VaultClient over the pinned catalog's active batchers.
+  return {
+    entry,
+    vault: sdkVaultFromCatalog(entry),
+    client: createVaultClient(sdk),
+  };
 }
 function side(): "deposit" | "redeem" {
   const value = arg("side");
@@ -280,9 +276,6 @@ function side(): "deposit" | "redeem" {
     throw new Error("--side deposit|redeem");
   return value;
 }
-const STATE_NAME = Object.fromEntries(
-  Object.entries(BatchState).map(([k, v]) => [v, k]),
-) as Record<number, string>;
 
 if (command === "decrypt") {
   const expected = units("expect");
@@ -309,65 +302,78 @@ if (command === "decrypt") {
   const result = await withRelayerRetry(() => token.unshield(amount));
   console.log(json({ command, token: TOKEN, ...summary(result) }));
 } else {
-  const { entry, vault } = await pinnedVault();
+  const { entry, vault, client } = await pinnedVault();
   const base = { command, vault: entry.id, vaultAddress: entry.vault };
   if (command === "vault-deposit" || command === "vault-redeem-all") {
     let amount: bigint;
     if (command === "vault-deposit") amount = units("amount");
     else {
-      const shares = await vault.cShare();
+      const shares = sdk.createWrappedToken(entry.confidentialShare.address);
       amount = await withRelayerRetry(() => shares.balanceOf(owner));
       if (amount === 0n) throw new Error("NO_SHARES_TO_REDEEM");
     }
-    const batcher =
-      command === "vault-deposit" ? vault.depositBatcher : vault.redeemBatcher;
-    const result = await withRelayerRetry(() =>
+    // A single-vault join is one confidentialTransferAndCall on the token
+    // (3.9.x); the SDK confirms the batcher's Joined event in the receipt.
+    const outcome = await withRelayerRetry(() =>
       command === "vault-deposit"
-        ? vault.deposit(amount)
-        : vault.redeem(amount),
+        ? client.deposit(vault, { amount })
+        : client.redeem(vault, { amount }),
     );
-    const joined = await withRelayerRetry(() =>
-      batcher.depositOf(result.batchId, owner),
-    );
+    const [batch] = outcome.batches;
+    const read = await client.readBatch(batch, owner);
+    const handle = read.deposit;
+    // The batch deposit is an encrypted handle on the batcher; decrypt it
+    // with the owner's permit and print only the comparison.
+    const joined =
+      handle === null
+        ? null
+        : (
+            await withRelayerRetry(() =>
+              sdk.decryption.decryptValues([
+                { encryptedValue: handle, contractAddress: batch.batcher },
+              ]),
+            )
+          )[handle];
     console.log(
       json({
         ...base,
-        batcher: batcher.address,
-        ...summary(result),
-        batchId: result.batchId,
-        beneficiary: result.beneficiary,
-        joinedEqualsRequested: joined === amount,
+        batcher: batch.batcher,
+        txHashes: outcome.txHashes,
+        batchId: batch.batchId,
+        joinedEqualsRequested: joined === null ? null : joined === amount,
       }),
     );
   } else {
     const which = side();
-    const batcher =
-      which === "deposit" ? vault.depositBatcher : vault.redeemBatcher;
     if (command === "vault-dispatch") {
-      const result = await batcher.dispatchBatch();
+      const [open] = await client.readOpenBatches(vault, which);
+      const result = await client.dispatch(open);
       console.log(json({ ...base, side: which, ...summary(result) }));
     } else {
       const batchId = units("batch");
+      const batcher = address("batcher");
+      const ref: BatchRef = { chainId: sepolia.id, batcher, batchId };
+      if (!vault.batchers[which].includes(batcher))
+        throw new Error("BATCHER_NOT_IN_PINNED_VAULT");
       if (command === "vault-claim") {
-        const result = await batcher.claim(batchId, owner);
+        const result = await client.claim(ref, owner);
         console.log(
           json({ ...base, side: which, batchId, ...summary(result) }),
         );
       } else {
-        const state = await batcher.batchState(batchId);
+        const batch = await client.readBatch(ref, owner);
         console.log(
           json({
             ...base,
             side: which,
-            batcher: batcher.address,
+            batcher,
             batchId,
-            state: STATE_NAME[state] ?? state,
-            currentBatchId: await batcher.currentBatchId(),
-            paused: await batcher.paused(),
-            secondsUntilDispatchable:
-              await batcher.timeUntilDispatchable(batchId),
-            dispatchedAt: await batcher.batchDispatchedAt(batchId),
-            callbackDeadline: await batcher.batchCallbackDeadline(batchId),
+            state: batch.state,
+            paused: batch.paused,
+            dispatchableAt: batch.dispatchableAt,
+            nextChangeAt: batch.nextChangeAt,
+            actions: batch.actions,
+            observedAt: batch.observedAt,
           }),
         );
       }

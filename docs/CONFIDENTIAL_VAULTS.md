@@ -30,7 +30,7 @@ Researched 2026-12-05. The zama.org, docs.zama.org and app.zama.org websites wer
 9. **Every action can be prepared instead of sent.** Each SDK action has a `prepare*` form that returns plain `{to, data, value}` calls with encryption proofs bound to the sending account. This is the integration point for PrigenFi's smart account and session executor.
 10. **An over-balance transfer moves zero instead of reverting.** The SDK checks the decrypted balance before a join. Any custom pipeline must do the same.
 
-Installed version: PrigenFi pins `@zama-fhe/sdk` 3.7.1, which already ships the `vaults` subpath. 3.9.2 is the current upstream version; upgrading is a separate, reviewed change.
+Installed version: `@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.9.2 since 2026-12-07 (reviewed upgrade from 3.7.1, see `docs/ZAMA_INTEGRATION.md`). The December 7 lifecycle runs below used 3.7.1, where a deposit was an operator grant plus `batcher.join`; with 3.9.2 it is one `confidentialTransferAndCall` on the confidential asset.
 
 ## Sepolia catalog (from the pinned registry)
 

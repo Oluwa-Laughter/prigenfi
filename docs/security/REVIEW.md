@@ -35,18 +35,18 @@ Slither 0.11.6 / crytic-compile 0.4.2 with native solc 0.8.30. The direct solc p
 
 ## Specification compliance
 
-| Requirement                                                 | Evidence / status                                                                      |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Isolated capital and owner authority                        | Contracts + Foundry negative/fuzz/invariant tests + Anvil browser controls             |
-| Scoped target/selector/token/cap/expiry/nonces/revoke/pause | Fixed transfer path; no arbitrary execution; tests                                     |
-| Shared typed SDK and MCP tools                              | Runtime schemas, block-consistent reads, external client integration                   |
-| Official confidential token tooling                         | SDK/React SDK 3.7.1, real registry/code/decimal/rate reads; write lifecycle unverified |
-| Wallet connect and responsive product routes                | Production build; Playwright desktop/mobile and actual Anvil owner transactions        |
-| Real confidential trading                                   | Not implemented; no verified venue                                                     |
-| ERC-4337/7579 smart accounts                                | Not implemented; isolated-vault milestone only                                         |
-| Remote OAuth / backend sessions / tenancy / PostgreSQL      | Not implemented; no private hosted APIs                                                |
-| Agent framework / prices / strategies / durable execution   | Not implemented; external structured MCP simulation only                               |
-| Mainnet                                                     | Disabled in financial creation/execution paths                                         |
+| Requirement                                                 | Evidence / status                                                                                               |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Isolated capital and owner authority                        | Contracts + Foundry negative/fuzz/invariant tests + Anvil browser controls                                      |
+| Scoped target/selector/token/cap/expiry/nonces/revoke/pause | Fixed transfer path; no arbitrary execution; tests                                                              |
+| Shared typed SDK and MCP tools                              | Runtime schemas, block-consistent reads, external client integration                                            |
+| Official confidential token tooling                         | SDK/React SDK 3.9.2 (3.7.1 until 2026-12-07), real registry/code/decimal/rate reads; write lifecycle unverified |
+| Wallet connect and responsive product routes                | Production build; Playwright desktop/mobile and actual Anvil owner transactions                                 |
+| Real confidential trading                                   | Not implemented; no verified venue                                                                              |
+| ERC-4337/7579 smart accounts                                | Not implemented; isolated-vault milestone only                                                                  |
+| Remote OAuth / backend sessions / tenancy / PostgreSQL      | Not implemented; no private hosted APIs                                                                         |
+| Agent framework / prices / strategies / durable execution   | Not implemented; external structured MCP simulation only                                                        |
+| Mainnet                                                     | Disabled in financial creation/execution paths                                                                  |
 
 ## Remaining high-priority validation
 

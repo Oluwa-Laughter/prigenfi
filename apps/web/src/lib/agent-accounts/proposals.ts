@@ -488,6 +488,7 @@ export async function attachOwnerEvidence(
     approvedAtSeconds: Math.floor(row.decided_at.getTime() / 1000),
     vault,
     receipt,
+    router: PINNED_CONFIDENTIAL_VAULT_CATALOG.router,
   });
   if (!verdict.ok) return { status: "rejected", reason: verdict.reason };
   const e = verdict.evidence;

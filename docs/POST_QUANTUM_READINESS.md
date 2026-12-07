@@ -34,7 +34,7 @@ PrigenFi cannot switch Ethereum or Zama to post-quantum cryptography on its own.
 | Proposal idempotency hash                  | SHA-256 (canonical JSON)        | resistant                            | PrigenFi        | —                                                       |
 | TLS                                        | X25519 or hybrid X25519MLKEM768 | host-dependent                       | host            | Choose hosts that negotiate hybrid ML-KEM               |
 
-Evidence from installed dependencies (checked by the test): `@fhevm/sdk` 0.13.2 exposes `PublicEncKeyMlKem512` in `kms_lib`, and `recoverSigners()` recovers 65-byte EIP-712 signatures with `recoverTypedDataAddress`.
+Evidence from installed dependencies (checked by the test): `@fhevm/sdk` 0.13.9 (pulled by Zama SDK 3.9.2 since 2026-12-07; 0.13.2 before) exposes `PublicEncKeyMlKem512` in `kms_lib`, and `recoverSigners()` recovers 65-byte EIP-712 signatures with `recoverTypedDataAddress`.
 
 ## Harvest-now-decrypt-later
 

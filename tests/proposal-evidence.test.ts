@@ -123,6 +123,55 @@ describe("owner deposit evidence", () => {
     ).not.toMatch(/amount/i);
   });
 
+  it("accepts an SDK 3.9 join: confidentialTransferAndCall on the asset", () => {
+    // 3.9.x single-vault deposits call the confidential asset, which calls
+    // the batcher; the batcher's Joined event still names the owner.
+    expect(check("deposit-join", { ...joinReceipt, to: asset })).toMatchObject({
+      ok: true,
+      evidence: { target: asset, batchId: 2121n },
+    });
+  });
+
+  it("accepts a router join only when the pinned router is passed", () => {
+    const router = PINNED_CONFIDENTIAL_VAULT_CATALOG.router;
+    const viaRouter = { ...joinReceipt, to: router };
+    expect(check("deposit-join", viaRouter)).toEqual({
+      ok: false,
+      reason: "WRONG_TARGET",
+    });
+    expect(
+      verifyDepositEvidence({
+        step: "deposit-join",
+        txHash,
+        chainId: 11155111,
+        owner,
+        approvedAtSeconds,
+        vault,
+        receipt: viaRouter,
+        router,
+      }),
+    ).toMatchObject({ ok: true, evidence: { batchId: 2121n } });
+  });
+
+  it("rejects a join whose Joined event comes from another contract", () => {
+    expect(
+      check("deposit-join", {
+        ...joinReceipt,
+        to: asset,
+        logs: [
+          {
+            address: share,
+            topics: [
+              JOINED_TOPIC,
+              `0x${(2121).toString(16).padStart(64, "0")}`,
+              topic(owner),
+            ],
+          },
+        ],
+      }),
+    ).toEqual({ ok: false, reason: "EXPECTED_EVENT_MISSING" });
+  });
+
   it("accepts the operator grant to the vault's deposit batcher", () => {
     expect(check("operator-grant", grantReceipt).ok).toBe(true);
   });
