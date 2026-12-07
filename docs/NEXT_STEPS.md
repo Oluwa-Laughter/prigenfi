@@ -4,7 +4,8 @@
 
 - **Build 1 (hygiene): done.** `.env` key line removed; `pnpm env:check --all` fails on key-like variables in any `.env*` file and runs in CI; legacy `/vault` UI removed (`AgentVault` contracts/tests remain, dev-only); `AgentVault` MCP tools need `PRIGENFI_MCP_DEV_TOOLS=1`; owner/sign-in rate limits (migration 0008); CSP and security headers. The durable-jobs migration in Build 3 therefore becomes **0009**.
 - **Owner:** treat the Master B test key as exposed and use a fresh keystore-only wallet for future Sepolia runs.
-- Build 4 (C4) is running on branch `track/fhe-budget-executor`; Builds 2 and 3 follow in this session; C6 starts after Build 1 is pushed.
+- **Build 2 (in-app vault flow): built, not live-verified.** Zama SDK 3.9.2 reviewed upgrade; `/vaults` flow and `/portfolio` positions. **Owner action:** run one real deposit → claim (and optionally a quit or a group join) through `/vaults` on Sepolia with a fresh test wallet, starting from an approved proposal, and confirm the evidence links automatically. Re-run the Sepolia token lifecycle once on 3.9.2 (shield/transfer/unshield).
+- Build 4 (C4) reported on branch `track/fhe-budget-executor` (merge pending review); C6 is running from `673ac7d`; Build 3 follows.
 
 ## Current priority order — December 7, 2026
 
