@@ -1,12 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
-import {
-  ZamaProvider,
   useGrantPermit,
   useHasPermit,
   useConfidentialBalance,
@@ -16,10 +11,6 @@ import {
   usePendingUnshield,
   useResumeUnshield,
 } from "@zama-fhe/react-sdk";
-import { createConfig } from "@zama-fhe/react-sdk/wagmi";
-import { MemoryStorage } from "@zama-fhe/sdk";
-import { sepolia as fheSepolia } from "@zama-fhe/sdk/chains";
-import { web } from "@zama-fhe/sdk/web";
 import { usePublicClient, useReadContract, useWalletClient } from "wagmi";
 import {
   erc20Abi,
@@ -32,7 +23,7 @@ import {
 } from "viem";
 import { confidentialAssets, exactUnits } from "@prigenfi/shared";
 import { verifyConfidentialAsset } from "@prigenfi/zama";
-import { wagmiConfig, sepoliaRpc } from "./providers";
+import { ZamaScope } from "./zama-scope";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -52,63 +43,41 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 export default function ConfidentialPanel({ address }: { address: Address }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({ defaultOptions: { queries: { retry: 1, gcTime: 0 } } }),
-  );
-  const [config] = useState(() =>
-    createConfig({
-      wagmiConfig,
-      chains: [{ ...fheSepolia, network: sepoliaRpc }],
-      relayers: { [fheSepolia.id]: web() },
-      storage: new MemoryStorage(),
-      permitStorage: new MemoryStorage(),
-      permitTTL: 1,
-    }),
-  );
-  useEffect(
-    () => () => {
-      queryClient.clear();
-    },
-    [queryClient],
-  );
   return (
-    <QueryClientProvider client={queryClient}>
-      <ZamaProvider config={config}>
-        <Tabs
-          defaultValue={confidentialAssets[0].address}
-          className="confidential-token-tabs"
+    <ZamaScope>
+      <Tabs
+        defaultValue={confidentialAssets[0].address}
+        className="confidential-token-tabs"
+      >
+        <section
+          className="confidential-tabs-scroll"
+          aria-label="Confidential asset selection"
         >
-          <section
-            className="confidential-tabs-scroll"
-            aria-label="Confidential asset selection"
+          <TabsList
+            aria-label="Confidential assets"
+            className="confidential-tabs-list"
           >
-            <TabsList
-              aria-label="Confidential assets"
-              className="confidential-tabs-list"
-            >
-              {confidentialAssets.map((a) => (
-                <TabsTrigger
-                  key={a.address}
-                  value={a.address}
-                  className="confidential-tab-trigger"
-                >
-                  {a.displaySymbol}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </section>
-          {confidentialAssets.map((asset) => (
-            <TabsContent key={asset.address} value={asset.address}>
-              <VerifiedToken asset={asset} address={address} />
-            </TabsContent>
-          ))}
-        </Tabs>
-      </ZamaProvider>
-    </QueryClientProvider>
+            {confidentialAssets.map((a) => (
+              <TabsTrigger
+                key={a.address}
+                value={a.address}
+                className="confidential-tab-trigger"
+              >
+                {a.displaySymbol}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </section>
+        {confidentialAssets.map((asset) => (
+          <TabsContent key={asset.address} value={asset.address}>
+            <VerifiedToken asset={asset} address={address} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </ZamaScope>
   );
 }
-function VerifiedToken({
+export function VerifiedToken({
   asset,
   address,
 }: {
