@@ -94,9 +94,16 @@ export async function DELETE(req: Request, context: Context) {
       FROM prigenfi_research_agents a WHERE a.id=k.agent_id AND a.id=${id}
       AND a.owner_address=${owner.address} AND a.chain_id=${owner.chainId}
       AND k.revoked_at IS NULL RETURNING a.id`;
+    // Disabling a profile's access also ends every OAuth grant bound to it.
+    const grants = await agentDb()<[{ id: string }]>`
+      UPDATE prigenfi_oauth_grants g SET revoked_at=now()
+      FROM prigenfi_research_agents a WHERE a.id=g.agent_id AND a.id=${id}
+      AND a.owner_address=${owner.address} AND a.chain_id=${owner.chainId}
+      AND g.revoked_at IS NULL RETURNING g.id`;
     return reply({
       revoked: true,
       revokedCount: rows.length,
+      revokedOAuthGrants: grants.length,
       executionAllowed: false,
     });
   } catch (e) {

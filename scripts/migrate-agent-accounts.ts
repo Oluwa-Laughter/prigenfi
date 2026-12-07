@@ -14,6 +14,8 @@ async function main() {
     "0006_owner_strategy_proposals.sql",
     "0007_strategy_proposal_evidence.sql",
     "0008_owner_api_rate_limits.sql",
+    // 0009 is reserved for durable jobs (Build 3).
+    "0010_mcp_oauth.sql",
   ];
   const sql = agentDb();
   for (const filename of migrations) {
@@ -25,9 +27,9 @@ async function main() {
   }
   const tables = await sql<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions','prigenfi_api_rate_limits')
+    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions','prigenfi_api_rate_limits','prigenfi_oauth_clients','prigenfi_oauth_codes','prigenfi_oauth_grants','prigenfi_oauth_tokens')
     ORDER BY table_name`;
-  if (tables.length !== 9) throw new Error("MIGRATION_INCOMPLETE");
+  if (tables.length !== 13) throw new Error("MIGRATION_INCOMPLETE");
   const authorityColumns = await sql<
     { table_name: string; column_name: string }[]
   >`
@@ -45,7 +47,7 @@ async function main() {
   if (appendOnly.length !== 2)
     throw new Error("PROPOSAL_AUDIT_TRAIL_MIGRATION_INCOMPLETE");
   process.stdout.write(
-    "Agent authentication, research registry and proposal tables verified (" +
+    "Agent authentication, research registry, proposal and MCP OAuth tables verified (" +
       config.chainId +
       ").\n",
   );

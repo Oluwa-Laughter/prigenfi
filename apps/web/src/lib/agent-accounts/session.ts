@@ -30,6 +30,20 @@ export type CurrentAuthSession = SignedInOwner & {
 };
 
 /**
+ * Revoke every MCP OAuth grant (and so every access and refresh token) of one
+ * owner on one chain. Used whenever smart-account authority is invalidated.
+ */
+export async function revokeOwnerOAuthGrants(
+  tx: ReturnType<typeof agentDb>,
+  ownerAddress: string,
+  chainId: number,
+) {
+  await tx`UPDATE prigenfi_oauth_grants SET revoked_at=now()
+    WHERE owner_address=${ownerAddress} AND chain_id=${chainId}
+      AND revoked_at IS NULL`;
+}
+
+/**
  * Detect a stale contract-owner signature and atomically revoke every browser
  * session and every hosted research MCP bearer for that owner/chain.
  * Guard with the original row's existence: a concurrent NEW owner's login must
@@ -51,6 +65,7 @@ async function revokeContractOwnerAuthority(row: SessionRow) {
       FROM prigenfi_research_agents a WHERE k.agent_id=a.id
         AND a.owner_address=${row.owner_address} AND a.chain_id=${row.chain_id}
         AND k.revoked_at IS NULL`;
+    await revokeOwnerOAuthGrants(tx, row.owner_address, row.chain_id);
   });
 }
 
@@ -195,6 +210,7 @@ export async function createOwnerSession(
         FROM prigenfi_research_agents a WHERE k.agent_id=a.id
           AND a.owner_address=${owner.address} AND a.chain_id=${owner.chainId}
           AND k.revoked_at IS NULL`;
+      await revokeOwnerOAuthGrants(tx, owner.address, owner.chainId);
     }
     await tx`INSERT INTO prigenfi_auth_sessions
       (token_hash,owner_address,chain_id,auth_kind,authority_proof,expires_at)

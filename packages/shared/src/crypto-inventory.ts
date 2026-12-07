@@ -119,6 +119,23 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
       "None required at 256 bits; keep token and hash sizes at or above 256 bits.",
   },
   {
+    id: "mcp-oauth-pkce",
+    layer: "auth",
+    primitive:
+      "SHA-256 PKCE S256 code challenge; 256-bit CSPRNG codes and tokens stored as SHA-256",
+    use: "OAuth 2.1 authorization codes, access and refresh tokens for the hosted research MCP",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/lib/agent-accounts/oauth-policy.ts",
+      contains: 'createHash("sha256").update(verifier, "ascii")',
+    },
+    migration:
+      "None required at 256 bits; keep PKCE verifiers, codes and token hashes at or above 256 bits.",
+  },
+  {
     id: "authority-proof",
     layer: "auth",
     primitive: "AES-256-GCM with a 256-bit operator key",

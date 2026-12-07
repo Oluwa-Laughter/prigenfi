@@ -4786,3 +4786,119 @@ textarea:focus-visible {
     padding: 14px;
   }
 }
+
+/* OAuth consent for the hosted research MCP (standalone, no workspace chrome). */
+.oauth-consent {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+}
+.oauth-consent-card {
+  width: 100%;
+  max-width: 40rem;
+  height: fit-content;
+  padding: clamp(1.1rem, 4vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.oauth-consent-card h1 {
+  margin: 0.25rem 0 1rem;
+  font-size: clamp(1.35rem, 4vw, 1.7rem);
+  line-height: 1.2;
+}
+.oauth-consent-eyebrow {
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.oauth-consent-facts {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--secondary);
+}
+.oauth-consent-facts dt {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.oauth-consent-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.oauth-consent-warning {
+  padding: 0.75rem 1rem;
+  border: 1px solid #f0b6a8;
+  border-radius: 0.75rem;
+  background: #fff3ef;
+}
+.oauth-consent-limits {
+  padding-left: 1.2rem;
+}
+.oauth-consent-form fieldset {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+.oauth-consent-form legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.oauth-consent-profile {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.oauth-consent-profile input {
+  margin-top: 0.3rem;
+}
+.oauth-consent-profile-scope {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+.oauth-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.oauth-consent-button {
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--primary);
+  border-radius: 0.65rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.oauth-consent-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.oauth-consent-button-secondary {
+  background: transparent;
+  color: var(--primary);
+}
+.oauth-consent-error {
+  color: #a3341d;
+}
+.oauth-consent-hint {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
