@@ -298,7 +298,7 @@ for (const width of [1440, 390]) {
           name: "Research skills your agent can read.",
         }),
       ).toBeVisible();
-      await expect(page.locator(".agent-skill-card")).toHaveCount(3);
+      await expect(page.locator(".agent-skill-card")).toHaveCount(5);
       await page.getByRole("button", { name: "Claude", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "Claude", exact: true }),
@@ -320,7 +320,7 @@ for (const width of [1440, 390]) {
       }
       const skillManifest = await page.request.get("/skills/index.json");
       expect(skillManifest.ok()).toBe(true);
-      expect((await skillManifest.json()).skills).toHaveLength(3);
+      expect((await skillManifest.json()).skills).toHaveLength(5);
       for (const skill of (
         await (await page.request.get("/skills/index.json")).json()
       ).skills) {

@@ -25,7 +25,7 @@ export default function Docs() {
         <p>
           Open the <Link href="/agents/connect">connection desk</Link> for the
           actual endpoint status, copyable Codex setup, Claude connector
-          instructions and three downloadable Agent Skills-standard files.
+          instructions and five downloadable Agent Skills-standard files.
         </p>
         <pre className="code-panel">{`# Example only — use the actual enabled URL shown in your connection desk
 codex mcp add prigenfi-public --url https://YOUR_PRIGENFI_DOMAIN/api/mcp/public`}</pre>

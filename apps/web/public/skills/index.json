@@ -20,6 +20,18 @@
       "title": "Confidentiality readiness",
       "description": "Check privacy boundaries and unsupported execution routes",
       "path": "/skills/prigenfi-confidential-readiness/SKILL.md"
+    },
+    {
+      "name": "prigenfi-confidential-vault-allocation",
+      "title": "Confidential vault allocation",
+      "description": "Read the vault catalog and risks, propose without amounts",
+      "path": "/skills/prigenfi-confidential-vault-allocation/SKILL.md"
+    },
+    {
+      "name": "prigenfi-proposal-writing",
+      "title": "Proposal writing",
+      "description": "Write sourced proposals the owner reviews and decides",
+      "path": "/skills/prigenfi-proposal-writing/SKILL.md"
     }
   ]
 }
