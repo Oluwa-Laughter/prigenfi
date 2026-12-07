@@ -15,6 +15,11 @@ import {
   apiError,
 } from "@/lib/agent-accounts/http";
 import { createOwnerSession, sha256 } from "@/lib/agent-accounts/session";
+import {
+  clientIp,
+  consumeRateLimit,
+  rateLimited,
+} from "@/lib/agent-accounts/rate-limit";
 export const runtime = "nodejs";
 
 /** Consumes nonce atomically before signature check: replay and concurrent verify fail. */
@@ -22,6 +27,7 @@ export async function POST(req: Request) {
   try {
     const cfg = agentAccountsConfig();
     if (!checkSameOrigin(req)) return reply({ error: "INVALID_ORIGIN" }, 403);
+    if (!(await consumeRateLimit("auth", clientIp(req)))) return rateLimited();
     let body: unknown;
     try {
       body = await jsonBody(req);

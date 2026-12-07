@@ -14,6 +14,7 @@ import {
   jsonBody,
   reply,
 } from "@/lib/agent-accounts/http";
+import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ export async function GET() {
     agentAccountsConfig();
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("watchlist-read", owner.address)))
+      return rateLimited();
     const markets = await watchedMarkets(owner);
     return reply({
       markets,
@@ -39,6 +42,8 @@ export async function POST(req: Request) {
     if (!checkSameOrigin(req)) return reply({ error: "INVALID_ORIGIN" }, 403);
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("watchlist-write", owner.address)))
+      return rateLimited();
     let body: unknown;
     try {
       body = await jsonBody(req);
@@ -62,6 +67,8 @@ export async function DELETE(req: Request) {
     if (!checkSameOrigin(req)) return reply({ error: "INVALID_ORIGIN" }, 403);
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("watchlist-write", owner.address)))
+      return rateLimited();
     let body: unknown;
     try {
       body = await jsonBody(req);

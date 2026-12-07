@@ -8,6 +8,7 @@ import { agentAccountsConfig } from "@/lib/agent-accounts/config";
 import { agentDb } from "@/lib/agent-accounts/db";
 import { remoteMcpEnabled } from "@/lib/agent-accounts/mcp";
 import { checkSameOrigin, reply, apiError } from "@/lib/agent-accounts/http";
+import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
 export const runtime = "nodejs";
 const idSchema = z.uuid();
 type Context = { params: Promise<{ id: string }> };
@@ -33,6 +34,8 @@ export async function POST(req: Request, context: Context) {
     const { owner, id, auth } = access;
     if (!owner || !id || !auth)
       return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("agents-write", owner.address)))
+      return rateLimited();
     const key = "prf_" + randomToken();
     const sql = agentDb();
     const issued = await sql.begin(async (tx) => {

@@ -678,9 +678,71 @@ for (const text of outputs) {
   );
   assert.doesNotMatch(text, /0x[0-9a-fA-F]{41,}/);
 }
+// Owner API rate limits (migration 0008): owner A exhausts the evidence
+// limit (30/min); the next call is 429 with Retry-After, owner B is not
+// affected, revocation is never rate-limited, and only hashes are stored.
+const fakeHash = "0x" + "ab".repeat(32);
+let limited: Response | undefined;
+for (let i = 0; i < 31 && !limited; i++) {
+  const res: Response = await fetch(
+    base + `/api/proposals/${randomUUID()}/evidence`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: ownerA,
+        origin: base,
+      },
+      body: JSON.stringify({
+        txHash: fakeHash,
+        step: "claim",
+        idempotencyKey: randomUUID(),
+      }),
+    },
+  );
+  if (res.status === 429) limited = res;
+  else assert.equal(res.status, 404);
+}
+assert.ok(limited, "evidence route must rate-limit after 30 calls/minute");
+assert.equal(limited.headers.get("retry-after"), "60");
+assert.deepEqual(await limited.json(), { error: "RATE_LIMITED" });
+assert.equal(
+  (
+    await api(
+      `/api/proposals/${randomUUID()}/evidence`,
+      "POST",
+      { txHash: fakeHash, step: "claim", idempotencyKey: randomUUID() },
+      ownerB,
+    )
+  ).status,
+  404,
+);
+assert.equal(
+  (
+    await api(
+      `/api/agents/${agentA.id}/access-key`,
+      "DELETE",
+      undefined,
+      ownerA,
+    )
+  ).status !== 429,
+  true,
+);
+const limitRows = await sql<{ scope: string; subject_hash: string }[]>`
+  SELECT scope,subject_hash FROM prigenfi_api_rate_limits`;
+assert.ok(limitRows.some((r) => r.scope === "evidence"));
+for (const row of limitRows) {
+  assert.match(row.subject_hash, /^[0-9a-f]{64}$/);
+  assert.ok(
+    !JSON.stringify(row)
+      .toLowerCase()
+      .includes(ownerAddress.slice(2).toLowerCase()),
+  );
+}
+
 await api("/api/auth/logout", "POST", undefined, ownerA);
 await api("/api/auth/logout", "POST", undefined, ownerB);
 await sql.end();
 process.stdout.write(
-  "PASS: owner-scoped proposals over real SIWE sessions and Streamable HTTP MCP: two-owner isolation, idempotency, policy refusals, approve/reject/withdraw/expire with append-only trail, pending cap, no amounts or calldata, approval never signs or sends.\n",
+  "PASS: owner-scoped proposals over real SIWE sessions and Streamable HTTP MCP: two-owner isolation, idempotency, policy refusals, approve/reject/withdraw/expire with append-only trail, pending cap, owner API rate limits, no amounts or calldata, approval never signs or sends.\n",
 );

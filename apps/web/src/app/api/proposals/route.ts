@@ -3,6 +3,7 @@ import { currentOwner } from "@/lib/agent-accounts/session";
 import { listOwnerProposals } from "@/lib/agent-accounts/proposals";
 import { apiError, reply } from "@/lib/agent-accounts/http";
 import { APPROVAL_MEANING } from "@prigenfi/shared/strategy-proposals";
+import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,8 @@ export async function GET() {
     agentAccountsConfig();
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("proposals-read", owner.address)))
+      return rateLimited();
     const proposals = await listOwnerProposals(owner);
     return reply({
       proposals,

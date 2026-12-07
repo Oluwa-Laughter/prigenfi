@@ -13,6 +13,7 @@ async function main() {
     "0005_erc1271_session_authority.sql",
     "0006_owner_strategy_proposals.sql",
     "0007_strategy_proposal_evidence.sql",
+    "0008_owner_api_rate_limits.sql",
   ];
   const sql = agentDb();
   for (const filename of migrations) {
@@ -24,9 +25,9 @@ async function main() {
   }
   const tables = await sql<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions')
+    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions','prigenfi_api_rate_limits')
     ORDER BY table_name`;
-  if (tables.length !== 8) throw new Error("MIGRATION_INCOMPLETE");
+  if (tables.length !== 9) throw new Error("MIGRATION_INCOMPLETE");
   const authorityColumns = await sql<
     { table_name: string; column_name: string }[]
   >`

@@ -295,6 +295,22 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
     migration: "None required: a collision check, not a secret.",
   },
   {
+    id: "rate-limit-subject-hash",
+    layer: "integrity",
+    primitive: "SHA-256 of scope + owner address or client IP",
+    use: "Pseudonymous key for owner API rate-limit counters, so no raw IP or wallet address is stored",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/lib/agent-accounts/rate-limit.ts",
+      contains: 'createHash("sha256")',
+    },
+    migration:
+      "None required. Unsalted, so a known address can be matched to its counter; counters hold no secrets.",
+  },
+  {
     id: "transport-tls",
     layer: "transport",
     primitive:

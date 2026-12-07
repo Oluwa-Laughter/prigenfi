@@ -8,6 +8,7 @@ import {
   apiError,
   jsonBody,
 } from "@/lib/agent-accounts/http";
+import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
 export const runtime = "nodejs";
 
 type AgentRow = {
@@ -39,6 +40,8 @@ export async function GET() {
     agentAccountsConfig();
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("agents-read", owner.address)))
+      return rateLimited();
     const rows = await agentDb()<AgentRow[]>`
       SELECT id,label,host,allowed_networks,allowed_markets,created_at,expires_at,revoked_at
       FROM prigenfi_research_agents
@@ -55,6 +58,8 @@ export async function POST(req: Request) {
     if (!checkSameOrigin(req)) return reply({ error: "INVALID_ORIGIN" }, 403);
     const owner = await currentOwner();
     if (!owner) return reply({ error: "SIGN_IN_REQUIRED" }, 401);
+    if (!(await consumeRateLimit("agents-write", owner.address)))
+      return rateLimited();
     let body: unknown;
     try {
       body = await jsonBody(req);
