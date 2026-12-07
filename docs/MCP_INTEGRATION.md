@@ -8,7 +8,7 @@ export CHAIN_ID=31337
 export VAULT_ADDRESS=YOUR_DEPLOYED_VAULT
 export AGENT_ADDRESS=YOUR_AGENT
 export TOKEN_ADDRESS=YOUR_PUBLIC_TOKEN
-pnpm mcp:dev  # developer-only local Anvil vault; NOT the normal agent server
+PRIGENFI_MCP_DEV_TOOLS=1 pnpm mcp:dev  # developer-only local Anvil AgentVault; NOT the normal agent server
 ```
 
 **Normal agent hosts use `pnpm mcp`**, which runs the dedicated research-only `research-stdio.ts` endpoint and cannot instantiate a development vault client, even if a host inherits vault environment variables. For Codex and Claude Desktop use the verified absolute-path config from `pnpm agent:connect --print codex` / `--print claude`, or generate ignored local files with `pnpm agent:connect --write`. The doctor `--check` performs a real isolated MCP client handshake and verifies execution is locked, but does not register a user agent, authenticate a wallet or connect to an already running host. See [agent connection](AGENT_CONNECTION.md).
@@ -57,7 +57,7 @@ Remote Streamable HTTP and OAuth are not implemented. Do not expose this process
 
 The `confidential_route_check` tool checks the shared `confidentialMandateSchema` with literal privacy mode `confidential-only`, a market domain, an objective, asset watch list and a suggested test capital ceiling. It accepts a valid research draft but always reports `executionAllowed: false` until a supported private venue and authenticated agent executor are proven. No raw signature, wallet key, balance decryption, ciphertext or trade transaction is passed through these tools. There is **no fallback** to an ordinary Ethereum DEX swap. MCP inputs should still be treated as potentially observable by the caller: do not transmit sensitive user instructions to an untrusted external agent or server.
 
-The old `trade_quote`, `trade_simulate` and `trade_propose` names were removed to prevent misleading agents. They were replaced by an explicit execution-availability tool and conditional `dev_erc20_transfer_*` tools that are **only registered when a local Anvil client exists**. Public research feeds do not pretend to be private trade quotes. Implement actual authentication, cross-tenant isolation, capability checks, on-chain FHE permissions and settlement verification before shipping unattended agent trading.
+The old `trade_quote`, `trade_simulate` and `trade_propose` names were removed to prevent misleading agents. They were replaced by an explicit execution-availability tool and conditional `dev_erc20_transfer_*` tools that are **only registered when `PRIGENFI_MCP_DEV_TOOLS=1` is set and a local Anvil client exists**. Public research feeds do not pretend to be private trade quotes. Implement actual authentication, cross-tenant isolation, capability checks, on-chain FHE permissions and settlement verification before shipping unattended agent trading.
 
 ## Structured agent research planning
 

@@ -3,7 +3,7 @@
 Scanned 2026-12-07 at `71f4a25`. The scan covered:
 
 - `apps/web` routes and copy;
-- API routes, migrations 0001–0007, MCP tools and skills;
+- API routes, migrations 0001–0007 (0008 added since), MCP tools and skills;
 - `contracts/src`, scripts, CI and `vercel.json`;
 - `BUILD_STATUS`, `NEXT_STEPS` and `AGENT_ORCHESTRATION`.
 
@@ -27,13 +27,13 @@ Legend: **Built**: works and has tests or Sepolia evidence. **Partial**: exists 
 | Wallet sign-in (SIWE, ERC-1271) | Built              | —                                                                                                                                                                                                                                                                                                      |
 | `/agents`                       | Built (owner side) | Research profiles, MCP keys, permission preview (grant disabled), vault catalog/status, proposals inbox, "Link transaction". Missing: in-app deposit signing, batch tracker, agent activity timeline.                                                                                                  |
 | `/portfolio`                    | Partial            | Zama shield/decrypt/transfer/unshield tools on test wrappers. Missing: vault share positions, pending batches, share → asset value from the batch exchange rate, all computed client-side after owner decryption.                                                                                      |
-| `/activity`                     | Partial            | Only verified events of the legacy public `AgentVault`. Missing: a confidential activity feed (shield, join, claim, redeem, proposals, decisions) built from receipts and the proposal audit trail.                                                                                                    |
+| `/activity`                     | Partial            | Since Build 1 (2026-12-07) the legacy `AgentVault` event reader is gone and the page says the feed is unavailable. Missing: a confidential activity feed (shield, join, claim, redeem, proposals, decisions) built from receipts and the proposal audit trail.                                         |
 | `/dashboard`                    | Partial            | Mainnet market signals and research entry. Missing: owner home with open proposals, pending batches, vault health, agent status and alerts.                                                                                                                                                            |
 | `/strategies`                   | Partial            | Copy for 7 strategy kinds. Only `research-only` and `confidential-vault-deposit` exist as typed proposals. Lending, LP, staking and perps have no research data source or proposal type.                                                                                                               |
 | `/markets`, `/saved`            | Built              | Single source (DEX Screener).                                                                                                                                                                                                                                                                          |
 | `/privacy`                      | Partial            | States that "private autonomous trading is not enabled yet" (true). Needs to reflect vault availability.                                                                                                                                                                                               |
 | `/settings`                     | Partial            | Agent permissions and MCP key revocation. Missing: global kill switch (pause all agents and expire all proposals), notification settings, account/recovery management.                                                                                                                                 |
-| `/vault`                        | Legacy             | 5-line page for the dev-only public `AgentVault`. Retire or hide it from the product navigation.                                                                                                                                                                                                       |
+| `/vault`                        | Retired            | Removed 2026-12-07 (Build 1). `AgentVault` contracts and tests remain, dev-only.                                                                                                                                                                                                                       |
 | In-app confidential vault flow  | **Missing**        | Shield → deposit (router or single vault) → batch state → claim/quit → redeem with the user's wallet. Fresh live vault check at signing time. Stored `BatchRef`s stay in the user's own storage. The Zama React vault hooks are in 3.9.x; PrigenFi pins 3.7.1, so the upgrade needs a reviewed change. |
 | Legal/disclosure pages          | **Missing**        | Terms, privacy policy, risk disclosures (curator yield, keeper dependency, testnet/mock assets), jurisdiction decision.                                                                                                                                                                                |
 
@@ -48,7 +48,7 @@ Legend: **Built**: works and has tests or Sepolia evidence. **Partial**: exists 
 | Chain indexer / reconciliation                    | **Missing**   | Follow `Joined`/`Claimed`/`Quit`/`BatchFinalized` and wrapper events per owner, with finality and reorg handling (Milestone 5).                                                     |
 | Positions & accounting                            | **Missing**   | Plaintext amounts must never be stored. Accounting has to be "encrypted handles + client-side decryption" or owner-opt-in local accounting. Needs a design decision first.          |
 | Notifications                                     | **Missing**   | Email/webhook/push for new proposals, approvals expiring, batch finalized, keeper late, vault paused.                                                                               |
-| Rate limiting on owner APIs                       | Partial       | Only the public MCP has a Postgres quota. Owner/API routes have none.                                                                                                               |
+| Rate limiting on owner APIs                       | Built         | Migration 0008 (Build 1): per-minute Postgres limits on auth, agents, proposals, evidence and watchlist routes; hashed subjects; revocation and logout exempt.                      |
 | Observability                                     | **Missing**   | No error tracking, structured logs, metrics, alerts or status page.                                                                                                                 |
 | Backups / migrations runner for hosted DB         | **Missing**   | Migrations are operator-applied by hand; no backup/restore runbook tested.                                                                                                          |
 | `services/api`                                    | Built (small) | Public metadata only. Fine as is.                                                                                                                                                   |
@@ -81,7 +81,7 @@ Legend: **Built**: works and has tests or Sepolia evidence. **Partial**: exists 
 | Tools (20 unique names across local/hosted) | Built (read-only + proposals) | No signing, calldata or execution tools, by design.                                                                                                                                                        |
 | Hosted MCP auth                             | Partial                       | Service-token preview, **not OAuth 2.1**. The MCP authorization spec (OAuth 2.1, protected-resource metadata, audience-bound tokens) is needed before public hosting.                                      |
 | Missing tools                               | **Missing**                   | `vault_batch_status` (owner-scoped, from stored refs, no amounts), `owner_mandate_get`, `proposal_list`; research tools for yield/lending data.                                                            |
-| Legacy dev tools                            | Legacy                        | `dev_erc20_transfer_*` target the public `AgentVault`. Hide them from the default server or clearly mark them as dev-only.                                                                                 |
+| Legacy dev tools                            | Gated                         | Since Build 1 the `AgentVault` tools register only with `PRIGENFI_MCP_DEV_TOOLS=1` on an Anvil client.                                                                                                     |
 | Skills (3)                                  | Partial                       | `market-diligence`, `defi-risk`, `confidential-readiness`. Missing: a **confidential vault allocation** skill (how to read the catalog, risk notes, propose without amounts) and a proposal-writing skill. |
 
 ## 6. Research data
@@ -94,14 +94,14 @@ Legend: **Built**: works and has tests or Sepolia evidence. **Partial**: exists 
 
 ## 7. Launch readiness
 
-| Area                  | Status      | Gap                                                                                                                                                                                                 |
-| --------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosting               | Partial     | `vercel.json` exists; not deployed. Needs managed Postgres with TLS, server env, migrations 0001–0007, preview URL browser run.                                                                     |
-| Security              | **Missing** | Independent review of `contracts/src/accounts/*` and the web/auth/MCP surface; CSP and security headers check; bug bounty.                                                                          |
-| Key hygiene           | **Action**  | A `PRIVATE_KEY` in `.env` was used during Master B. Remove it, treat that test key as exposed, use a fresh keystore-only wallet, and add a pre-commit/env-check guard (env:check already flags it). |
-| Mainnet configuration | **Missing** | Chain allowlist is 31337/11155111 only. Mainnet needs a pinned mainnet registry entry set, mainnet relayer config, separate approval, and a mainnet-only wallet.                                    |
-| Swap venue            | Blocked     | Zama RFQ is invite-only with no published interface. No public fallback, ever.                                                                                                                      |
-| Ops                   | **Missing** | Incident runbook, on-call, status page, release process, staging environment.                                                                                                                       |
+| Area                  | Status      | Gap                                                                                                                                                              |
+| --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosting               | Partial     | `vercel.json` exists; not deployed. Needs managed Postgres with TLS, server env, migrations 0001–0008, preview URL browser run.                                  |
+| Security              | Partial     | CSP and security headers added in Build 1. Missing: independent review of `contracts/src/accounts/*` and the web/auth/MCP surface; bug bounty.                   |
+| Key hygiene           | Built       | Key line removed and `pnpm env:check --all` runs in CI (Build 1). **Owner:** treat the Master B test key as exposed; use a fresh keystore-only wallet.           |
+| Mainnet configuration | **Missing** | Chain allowlist is 31337/11155111 only. Mainnet needs a pinned mainnet registry entry set, mainnet relayer config, separate approval, and a mainnet-only wallet. |
+| Swap venue            | Blocked     | Zama RFQ is invite-only with no published interface. No public fallback, ever.                                                                                   |
+| Ops                   | **Missing** | Incident runbook, on-call, status page, release process, staging environment.                                                                                    |
 
 ## Recommended build order
 

@@ -63,7 +63,7 @@ The default `services/mcp-server/src/research-stdio.ts` **cannot construct a dev
 
 ## Developer-only isolated vault
 
-The separate `pnpm mcp:dev` command launches `services/mcp-server/src/stdio.ts`, which can expose additional public ERC-20 simulation and policy inspection tools **only when configured against Anvil chain 31337** with local test addresses. This is isolated development infrastructure, not user onboarding or an execution engine. Never expose the developer server as a public or remote endpoint, and never mistake simulated transfers for confidential trading or settled returns.
+The separate `pnpm mcp:dev` command launches `services/mcp-server/src/stdio.ts`, which can expose additional public ERC-20 simulation and policy inspection tools **only when `PRIGENFI_MCP_DEV_TOOLS=1` is set and it is configured against Anvil chain 31337** with local test addresses (since 2026-12-07; without the flag those legacy `AgentVault` tools are not registered at all). This is isolated development infrastructure, not user onboarding or an execution engine. Never expose the developer server as a public or remote endpoint, and never mistake simulated transfers for confidential trading or settled returns.
 
 ## Security and next engineering phase
 

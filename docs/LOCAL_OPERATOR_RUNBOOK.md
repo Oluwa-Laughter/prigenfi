@@ -91,6 +91,7 @@ EOF
 
 ```bash
 pnpm env:check --file apps/web/.env.local
+pnpm env:check --all   # fails on any key-like variable in any .env* file (CI runs it)
 ```
 
 ```bash

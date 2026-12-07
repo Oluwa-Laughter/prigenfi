@@ -513,3 +513,19 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - The SIWE session expired while the machine slept, so the owner signed in again.
 - Skipped: `test:contracts` (no contract changes); `verify:swap:quorum --write-evidence` (never confirmed).
 - No public deployment was made. The hosted preview still needs the owner's decision on host and database.
+
+## December 7, 2026 — Master C Build 1: hygiene — **passed**
+
+- `PRIVATE_KEY` line deleted from the root `.env` without reading its value (file stays mode 600, git-ignored). `pnpm env:check --all` scans every `.env*` file in the repository root and `apps/web` and fails on key-like names (even empty) and on values shaped like a 32-byte key or a seed phrase; it prints file and variable names only. CI runs it right after install. Local run: 3 files scanned, no findings.
+- Legacy `/vault` page and `components/dashboard.tsx` removed; `/portfolio` links to `/agents` instead; `/activity` no longer reads `AgentVault` events and states that the owner feed is unavailable. `AgentVault`/`VaultFactory` contracts and Foundry tests remain and are labelled dev-only in README, ARCHITECTURE, PRODUCT and AGENTS. The browser test that drove the legacy vault UI was removed with it (browser count 33 → 32).
+- MCP: `wallet_get_info`, `policy_get`, `portfolio_get`, `agent_get_*` and `dev_erc20_transfer_*` register only when `PRIGENFI_MCP_DEV_TOOLS=1` and the client is on Anvil 31337. New integration test checks they are absent without the flag. Consumer tool counts are unchanged (the research server never had them).
+- Migration `0008_owner_api_rate_limits.sql` + `apps/web/src/lib/agent-accounts/rate-limit.ts`: atomic fixed-window upsert per scope and SHA-256 subject. Limits per minute: auth 60 per client IP; agents/proposals/watchlist reads 240, writes 60; evidence 30. Key/profile revocation and logout are exempt. `test:proposals` now checks the 429 + `Retry-After: 60`, owner-B isolation, revocation still allowed and hashed-only storage. Crypto inventory gained `rate-limit-subject-hash`.
+- `apps/web/next.config.ts`: CSP (`default-src 'self'`; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:`; `worker-src 'self' blob:`; `connect-src` self + `relayer.testnet.zama.org` + the origins of the public Sepolia and local RPCs; `frame-ancestors 'none'`; eval and websockets only in `next dev`), HSTS, Permissions-Policy, CORP, `poweredByHeader:false`. Derived from the Zama SDK 3.7.1 bundle (module/blob workers, in-browser WASM, relayer origin). `'unsafe-inline'` remains because Next.js hydration has no nonces here. 3 unit tests. The Zama encrypt path itself was not exercised in a browser under this CSP (it needs a wallet signature); Build 2 must confirm it.
+- Checks (fresh Anvil, fresh database `prigenfi_c1_20261207` with a local-only test role):
+  - `pnpm typecheck`, `lint`, `format:check`, `forge fmt --root contracts --check`: pass;
+  - `pnpm test:contracts`: 72/72 in 7 suites;
+  - `pnpm local:deploy` + `db:agents:migrate` + `LOCAL_INTEGRATION=1 pnpm test`: **233/233** in 35 files;
+  - `pnpm build`, then `test:agent-accounts`, `test:profile-mcp`, `test:proposals` against `next start`: all pass;
+  - `LOCAL_INTEGRATION=1 pnpm test:browser`: **32/32** (all 7 widths, no console errors, so no CSP violations on the tested pages).
+- Failures along the way: stale `.next/types` referenced the deleted `/vault` route (cleared); `next start` could not load a relative TS import from `next.config.ts` although `pnpm build` passed, so the CSP builder lives inside the config file; the crypto-inventory test flagged the new SHA-256 call until it was inventoried; a `docker exec` without `-i` silently skipped the test-role SQL.
+- Migration numbering: the durable-jobs migration from Build 3 becomes 0009.

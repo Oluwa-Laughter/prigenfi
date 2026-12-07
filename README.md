@@ -27,20 +27,20 @@ This is the **target product**, not a claim that automated private trading is li
 
 The public site and user workspace have separate navigation. The workspace sidebar can be collapsed on desktop and opened as a drawer on mobile:
 
-| Route             | Purpose                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `/`               | Public marketing: what PrigenFi is and how delegated finance works                            |
-| `/dashboard`      | Financial command center, public-market charts and honestly unavailable agent results         |
-| `/markets`        | Live, source-labeled research across selected EVM networks; never a private-trading quote     |
-| `/agents`         | User-defined agent research mandates, ready to copy, not wallet permissions                   |
-| `/agents/connect` | Real local MCP connection guide for Codex, Claude Desktop and developers; no wallet grants    |
-| `/strategies`     | Research-oriented mandate templates: meme, DEX, lending, staking, stablecoins, perps          |
-| `/portfolio`      | Connected wallet gas balance and Zama-backed confidential test token tools                    |
-| `/privacy`        | User-friendly privacy explanation, supported confidential assets and trade-readiness policy   |
-| `/activity`       | Read actual on-chain scoped vault events on the connected supported test network              |
-| `/vault`          | **Developer sandbox only**: existing local ERC-20 vault, scoped transfer tests and revocation |
-| `/settings`       | Security boundaries and links to wallet controls                                              |
-| `/docs`           | Developer/MCP integration instructions, separate from the customer-facing app                 |
+| Route              | Purpose                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `/`                | Public marketing: what PrigenFi is and how delegated finance works                                                        |
+| `/dashboard`       | Financial command center, public-market charts and honestly unavailable agent results                                     |
+| `/markets`         | Live, source-labeled research across selected EVM networks; never a private-trading quote                                 |
+| `/agents`          | User-defined agent research mandates, ready to copy, not wallet permissions                                               |
+| `/agents/connect`  | Real local MCP connection guide for Codex, Claude Desktop and developers; no wallet grants                                |
+| `/strategies`      | Research-oriented mandate templates: meme, DEX, lending, staking, stablecoins, perps                                      |
+| `/portfolio`       | Connected wallet gas balance and Zama-backed confidential test token tools                                                |
+| `/privacy`         | User-friendly privacy explanation, supported confidential assets and trade-readiness policy                               |
+| `/activity`        | Read actual on-chain scoped vault events on the connected supported test network                                          |
+| (retired) `/vault` | Removed 2026-12-07. The dev-only public `AgentVault`/`VaultFactory` contracts remain for Foundry and local SDK tests only |
+| `/settings`        | Security boundaries and links to wallet controls                                                                          |
+| `/docs`            | Developer/MCP integration instructions, separate from the customer-facing app                                             |
 
 ## Agent integration and source boundaries
 

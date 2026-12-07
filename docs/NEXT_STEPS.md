@@ -1,5 +1,11 @@
 # Next engineering milestones
 
+## Master C progress — December 7, 2026
+
+- **Build 1 (hygiene): done.** `.env` key line removed; `pnpm env:check --all` fails on key-like variables in any `.env*` file and runs in CI; legacy `/vault` UI removed (`AgentVault` contracts/tests remain, dev-only); `AgentVault` MCP tools need `PRIGENFI_MCP_DEV_TOOLS=1`; owner/sign-in rate limits (migration 0008); CSP and security headers. The durable-jobs migration in Build 3 therefore becomes **0009**.
+- **Owner:** treat the Master B test key as exposed and use a fresh keystore-only wallet for future Sepolia runs.
+- Build 4 (C4) is running on branch `track/fhe-budget-executor`; Builds 2 and 3 follow in this session; C6 starts after Build 1 is pushed.
+
 ## Current priority order — December 7, 2026
 
 Full gap scan: `docs/PRODUCT_GAP_MAP.md`. Build order from there:
@@ -32,7 +38,7 @@ Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`
 7. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.
 8. **Post-quantum track (continuous):** re-review `CRYPTO_INVENTORY` at each Zama/OZ/Ethereum upgrade; ask Zama about input-proof and KMS signer post-quantum plans; evaluate a reviewed ML-DSA/FN-DSA ERC-7913 verifier when one exists.
 9. **Faster Sepolia RPC for the web server (owner):** the configured provider averages ~2 s per call, so a cold `/agents` live vault check takes 30–60 s (deadline 60 s, then "unavailable: RPC_TIMEOUT"). A faster provider, or a Multicall3-based reader, would fix this. JSON-RPC batching was tried and timed out on this provider.
-10. **Hosted testnet preview (owner decision):** choose the host and a managed Postgres with TLS, then set the server env (`PRIGENFI_AUTH_CHAIN_ID=11155111`, origin, proof key, `SEPOLIA_RPC_URL`, the `NODE_OPTIONS` network settings if the host lacks IPv6). Run migrations 0001–0007 against it after a backup, then `env:check` and the browser suite against the preview URL (prompt 8).
+10. **Hosted testnet preview (owner decision):** choose the host and a managed Postgres with TLS, then set the server env (`PRIGENFI_AUTH_CHAIN_ID=11155111`, origin, proof key, `SEPOLIA_RPC_URL`, the `NODE_OPTIONS` network settings if the host lacks IPv6). Run migrations 0001–0008 against it after a backup, then `env:check` and the browser suite against the preview URL (prompt 8).
 11. **Re-runnable account tests:** `pnpm test:agent-accounts` fails on a database that already holds an earlier run's profiles for the fixed Anvil owners (seen 2026-12-06), and repeated runs can hit the sign-in rate limit (HTTP 429). CI is unaffected because it always uses a fresh database. Make the script clean up after itself or use per-run owners.
 
 ## Previous priority order — November 27, 2026
