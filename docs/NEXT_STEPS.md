@@ -1,5 +1,17 @@
 # Next engineering milestones
 
+## Current priority order — December 7, 2026
+
+Full gap scan: `docs/PRODUCT_GAP_MAP.md`. Build order from there:
+
+1. Hygiene: remove `.env` key, retire legacy vault UI/dev tools from product paths, owner API rate limits, security headers.
+2. In-app confidential vault flow (reviewed Zama SDK upgrade).
+3. Durable jobs, chain reconciliation, notifications, activity feed.
+4. FHE-budget agent execution executor + policy hook + recovery + factory (Anvil, then review, then Sepolia).
+5. Agent runtime and owner mandate, global kill switch.
+6. OAuth 2.1 hosted MCP, new tools and skills.
+7. Public testnet preview. 8. Mainnet readiness.
+
 ## Current priority order — December 5, 2026
 
 **Update (vaults):** Zama confidential vaults are a publicly documented, SDK-supported confidential venue on Sepolia (`docs/CONFIDENTIAL_VAULTS.md`). Milestone 3 now targets a confidential vault deposit → settlement → claim → redeem lifecycle first; RFQ swaps stay blocked until Zama publishes an interface. Owner: run CLI prompts 9 then 10.
