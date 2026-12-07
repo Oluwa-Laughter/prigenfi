@@ -11,9 +11,7 @@ const directives = (csp: string) =>
 
 describe("content security policy", () => {
   it("allows only what the Zama SDK and wallet need in production", () => {
-    const csp = directives(
-      contentSecurityPolicy({ NODE_ENV: "production" } as NodeJS.ProcessEnv),
-    );
+    const csp = directives(contentSecurityPolicy({ NODE_ENV: "production" }));
     expect(csp["default-src"]).toEqual(["'self'"]);
     expect(csp["script-src"]).toContain("'wasm-unsafe-eval'");
     expect(csp["script-src"]).not.toContain("'unsafe-eval'");
@@ -31,14 +29,12 @@ describe("content security policy", () => {
     const csp = contentSecurityPolicy({
       NODE_ENV: "production",
       NEXT_PUBLIC_SEPOLIA_RPC_URL: "https://rpc.example/v3/SECRET_PATH",
-    } as NodeJS.ProcessEnv);
+    });
     expect(csp).toContain("https://rpc.example");
     expect(csp).not.toContain("SECRET_PATH");
   });
   it("adds eval and websockets only in next dev", () => {
-    const csp = directives(
-      contentSecurityPolicy({ NODE_ENV: "development" } as NodeJS.ProcessEnv),
-    );
+    const csp = directives(contentSecurityPolicy({ NODE_ENV: "development" }));
     expect(csp["script-src"]).toContain("'unsafe-eval'");
     expect(csp["connect-src"]).toContain("ws:");
   });

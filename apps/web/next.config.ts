@@ -20,7 +20,9 @@ function origin(value: string | undefined, fallback: string): string | null {
  * not restrict). Inline scripts are needed by Next.js hydration without
  * nonces; eval is allowed only in `next dev`.
  */
-export function contentSecurityPolicy(env: NodeJS.ProcessEnv = process.env) {
+export function contentSecurityPolicy(
+  env: Record<string, string | undefined> = process.env,
+) {
   const dev = env.NODE_ENV === "development";
   const connect = [
     "'self'",

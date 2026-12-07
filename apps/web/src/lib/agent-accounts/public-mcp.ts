@@ -2,7 +2,9 @@ import { agentDb } from "./db";
 
 export const PUBLIC_MCP_MAX_REQUESTS_PER_MINUTE = 60;
 /** Not an authenticated research profile; no personal data or financial authority. */
-export function publicMcpEnabled(env: NodeJS.ProcessEnv = process.env) {
+export function publicMcpEnabled(
+  env: Record<string, string | undefined> = process.env,
+) {
   return env.PRIGENFI_PUBLIC_MCP_ENABLED === "true";
 }
 

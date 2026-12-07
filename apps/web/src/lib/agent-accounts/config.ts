@@ -21,7 +21,9 @@ export class AgentAccountsUnavailable extends Error {
 }
 
 /** Fixed, operator-approved origin and testnet chain; never infer auth domain from forwarded headers. */
-export function agentAccountsConfig(env: NodeJS.ProcessEnv = process.env) {
+export function agentAccountsConfig(
+  env: Record<string, string | undefined> = process.env,
+) {
   const parsed = configSchema.safeParse(env);
   if (!parsed.success) throw new AgentAccountsUnavailable();
   const cfg = parsed.data;
