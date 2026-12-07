@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("user-first product and low-data browser policy", () => {
@@ -38,13 +39,16 @@ describe("user-first product and low-data browser policy", () => {
     expect(chrome).toContain('aria-label="Open navigation"');
   });
 
-  it("never presents contract deployment as a user action", () => {
-    const sandbox = readFileSync(
-      "apps/web/src/components/dashboard.tsx",
-      "utf8",
-    );
-    expect(sandbox).not.toMatch(/wallet\.deployContract/);
-    expect(sandbox).not.toContain("Create vault");
+  it("keeps the legacy public AgentVault out of the product UI", () => {
+    // The dev-only AgentVault contracts and their tests stay; the UI is gone.
+    expect(existsSync("apps/web/src/app/(workspace)/vault")).toBe(false);
+    expect(existsSync("apps/web/src/components/dashboard.tsx")).toBe(false);
+    const offenders = execSync(
+      "grep -rlE 'href=\"/vault\"|agentVaultAbi|vaultFactoryAbi|deployContract' apps/web/src || true",
+    )
+      .toString()
+      .trim();
+    expect(offenders).toBe("");
     expect(readFileSync("README.md", "utf8")).toContain(
       "The consumer UI never requests contract deployments",
     );

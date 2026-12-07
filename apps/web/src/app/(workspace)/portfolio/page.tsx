@@ -40,8 +40,8 @@ export default function PortfolioPage() {
             balance permissions belong in one place.
           </p>
         </div>
-        <Link href="/vault" className="ws-pill-button">
-          Capital permissions <ArrowUpRight size={16} />
+        <Link href="/agents" className="ws-pill-button">
+          Agents and vaults <ArrowUpRight size={16} />
         </Link>
       </div>
       <div className="portfolio-metrics">

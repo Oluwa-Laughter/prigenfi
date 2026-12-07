@@ -11,7 +11,6 @@ const pages = [
   "/portfolio",
   "/privacy",
   "/activity",
-  "/vault",
   "/settings",
 ];
 const marketData = {

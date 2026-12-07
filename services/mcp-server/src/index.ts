@@ -57,6 +57,14 @@ export type McpServerOptions = {
   sepoliaRpcUrl?: () => string | undefined;
   /** Test seam: replaces the live vault reader. */
   readVaultStatus?: () => Promise<ConfidentialVaultLiveCheck>;
+  /**
+   * Register the legacy dev-only public ERC-20 AgentVault tools
+   * (`wallet_get_info`, `policy_get`, `portfolio_get`, `agent_get_*`,
+   * `dev_erc20_transfer_*`). Defaults to `PRIGENFI_MCP_DEV_TOOLS === "1"`;
+   * they also need an Anvil (31337) vault client. Never on research or
+   * hosted servers.
+   */
+  devTools?: boolean;
 };
 
 export const vaultStatusInputSchema = z
@@ -81,6 +89,9 @@ export function createMcpServer(
     },
   );
   const session = client ? new ProposalSession(client) : undefined;
+  const devVault =
+    (options.devTools ?? process.env.PRIGENFI_MCP_DEV_TOOLS === "1") &&
+    client?.config.chainId === 31337;
   const requireClient = () => {
     if (!client) throw new Error("NOT_CONFIGURED");
     return client;
@@ -132,7 +143,7 @@ export function createMcpServer(
       },
       () => safe(fn),
     );
-  if (client?.config.chainId === 31337) {
+  if (devVault) {
     read(
       "wallet_get_info",
       "Read the server-configured public vault identity. Local operator selects scope; tool inputs cannot change it.",
@@ -320,7 +331,7 @@ export function createMcpServer(
   );
   // Local Anvil transfer debugging is explicitly separate from consumer
   // MCP research. Never expose public ERC-20 dev transfers as trade tools.
-  if (client?.config.chainId === 31337) {
+  if (devVault) {
     read(
       "agent_get_permissions",
       "Read on-chain transfer scope for the configured agent, token and vault.",

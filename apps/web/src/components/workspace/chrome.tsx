@@ -53,7 +53,6 @@ const labels: Record<string, string> = {
   "/privacy": "Privacy",
   "/portfolio": "Portfolio",
   "/activity": "Activity",
-  "/vault": "Developer sandbox",
   "/settings": "Safety & settings",
 };
 

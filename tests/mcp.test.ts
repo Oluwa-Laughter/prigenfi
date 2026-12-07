@@ -371,6 +371,7 @@ it.skipIf(process.env.LOCAL_INTEGRATION !== "1")(
         VAULT_ADDRESS: d.vault,
         AGENT_ADDRESS: d.agent,
         TOKEN_ADDRESS: d.token,
+        PRIGENFI_MCP_DEV_TOOLS: "1",
       },
     });
     const client = new Client({
@@ -435,6 +436,45 @@ it.skipIf(process.env.LOCAL_INTEGRATION !== "1")(
         arguments: { id: "00000000-0000-4000-8000-000000000001" },
       });
       expect(JSON.stringify(status)).toContain("simulated");
+    } finally {
+      await client.close();
+    }
+  },
+);
+
+it.skipIf(process.env.LOCAL_INTEGRATION !== "1")(
+  "legacy AgentVault dev tools stay hidden without PRIGENFI_MCP_DEV_TOOLS=1",
+  async () => {
+    const d = JSON.parse(await readFile(".local/deployment.json", "utf8"));
+    const transport = new StdioClientTransport({
+      command: "pnpm",
+      args: ["exec", "tsx", "services/mcp-server/src/stdio.ts"],
+      stderr: "pipe",
+      env: {
+        PATH: process.env.PATH ?? "",
+        RPC_URL: d.rpcUrl,
+        CHAIN_ID: "31337",
+        VAULT_ADDRESS: d.vault,
+        AGENT_ADDRESS: d.agent,
+        TOKEN_ADDRESS: d.token,
+      },
+    });
+    const client = new Client({ name: "prigenfi-dev-gate", version: "0.1.0" });
+    try {
+      await client.connect(transport);
+      const names = (await client.listTools()).tools.map((tool) => tool.name);
+      for (const hidden of [
+        "wallet_get_info",
+        "dev_erc20_transfer_simulate",
+        "dev_erc20_transfer_propose",
+        "dev_erc20_transfer_status",
+        "policy_get",
+        "portfolio_get",
+        "agent_get_permissions",
+        "agent_get_activity",
+      ])
+        expect(names).not.toContain(hidden);
+      expect(names).toContain("market_search");
     } finally {
       await client.close();
     }
