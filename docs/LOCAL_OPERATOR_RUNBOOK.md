@@ -116,6 +116,8 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:contracts && LOCAL
 3. Read-only checks first (no wallet needed): `pnpm verify:zama`, `pnpm verify:swap:source`, `pnpm verify:swap`, `pnpm verify:swap:quorum`.
 4. Zama lifecycle (Milestone 3 prerequisite): run `pnpm dev`, switch the wallet to Sepolia, and on the portfolio/privacy pages perform mint test tokens → shield a small amount (exact approval) → authorize decryption → decrypt → confidential transfer to a second test address → unshield. **You** sign each step. Record only transaction hashes, block numbers and outcomes in `docs/BUILD_STATUS.md`, never balances.
 5. Do not deploy `contracts/src/accounts/*` to Sepolia until the independent review in `docs/SMART_ACCOUNT_ARCHITECTURE.md` is done.
+6. **Hosts without IPv6 routing.** The Zama relayer and DEX Screener publish IPv6 addresses. On a machine with no IPv6 route, Node's default 250 ms per-address connection race intermittently fails with `ETIMEDOUT`, which shows up as `PUBLIC_PROVIDER_UNAVAILABLE` from research tools or relayer errors. Measured 2026-12-07: 5 of 8 relayer fetches failed by default and 8 of 8 succeeded with the settings below. Start the web server with `NODE_OPTIONS="--dns-result-order=ipv4first --network-family-autoselection-attempt-timeout=2000"`. `scripts/zama-owner-session.ts` sets both itself.
+7. **Vault lifecycle from the CLI.** Use `scripts/zama-owner-session.ts` with `vault-deposit`, `vault-status`, `vault-dispatch`, `vault-claim` and `vault-redeem-all` (see the file header). It holds no key: it hands every signature and transaction to you through files in `--handoff <dir>`, and prints only hashes, blocks, batch ids and equality checks.
 
 ## 5. Hosted preview (owner decision)
 

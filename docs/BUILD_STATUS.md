@@ -481,3 +481,35 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - Two transfer attempts died on relayer `ETIMEDOUT`, caused by the IPv6/happy-eyeballs race on this host. Fixed with `ipv4first`, a 2 s attempt timeout and bounded pre-handoff retries.
   - A reboot between the transfer and the unshield wiped the scratch handoff directory. The transfer had already landed and was found on-chain.
 - Not done: recipient-side decrypt on `0x667a…` (no key or permit for that address); `verify:swap:quorum --write-evidence` (owner never confirmed).
+
+## December 7, 2026 — Master B v2 phase S2: Steakhouse confidential vault round trip on Sepolia — **passed**
+
+- `verify:vaults` was consistent at block 12289355, with Steakhouse Confidential Prime USDC accepting deposits.
+- The deposit joined batch 2121. Zama's keeper dispatched it (16:07), it finalized (16:11), and the keeper claimed through Multicall3. All shares were then redeemed into batch 2120. The keeper dispatched, finalized and claimed that too, in tx `0x6c866506…`, block 12289726.
+- Every hash, block and event check is in `docs/CONFIDENTIAL_VAULTS.md`. No permissionless dispatch, finalize or claim was needed. No amounts were recorded; joins report only `joinedEqualsRequested: true`.
+- `scripts/zama-owner-session.ts` gained `vault-deposit`, `vault-status`, `vault-dispatch`, `vault-claim` and `vault-redeem-all`. They use the official SDK 3.7.1 `createVault`, and the vault comes from the hash-checked pinned registry.
+- Not done: a router-group join, a `quit`/`recover` on a canceled batch, and decrypting the final cUSDCMock balance against an expected value. The exchange rate makes that value non-trivial, and recording it is out of scope.
+
+## December 7, 2026 — Master B v2 phase S3: agent → owner approval → owner-signed deposit → verified trail — **passed**
+
+- New, committed in `f625e2d`:
+  - migration `0007_strategy_proposal_evidence.sql`, append-only and Sepolia-only;
+  - `@prigenfi/shared/proposal-evidence` (`verifyDepositEvidence`);
+  - `POST /api/proposals/:id/evidence`, which checks the session, exact Origin, approved deposit, Sepolia, and the receipt read by the server;
+  - the inbox's "Link transaction" form and evidence list;
+  - 18 unit tests, built from the real join, grant and Multicall3 claim shapes;
+  - `test:proposals` route and database checks;
+  - browser checks: after approval the only input is the hash, and an Anvil-session link is refused.
+- A live run against a local production build on the operator's database and Sepolia: proposal `83f16845…`, created by the agent through hosted MCP from real DEX Screener research and the live vault status, then approved by the owner. The owner's deposit join (batch 2122) and the keeper's claim were linked and verified. Pre-approval and mismatched hashes were refused. Details are in `docs/CONFIDENTIAL_VAULTS.md`.
+- Verifier fix found live: the keeper claims through Multicall3, not the batcher. The `claim` check now requires the share `ConfidentialTransfer` from this vault's deposit batcher to the owner, whatever the call target.
+- Host network finding: DEX Screener research intermittently returned `PUBLIC_PROVIDER_UNAVAILABLE` (connect `ETIMEDOUT`) on this IPv6-less host. The server was restarted with `NODE_OPTIONS="--dns-result-order=ipv4first --network-family-autoselection-attempt-timeout=2000"`, which is documented in the runbook.
+- Checks for `f625e2d`:
+  - `typecheck`, `lint`, `format:check`;
+  - fresh Anvil + `local:deploy` + `LOCAL_INTEGRATION=1 pnpm test` **224/224** in 34 files, before the claim-verifier change; the evidence suite was re-run afterwards (18/18);
+  - fresh database `prigenfi_s3check_20261207`: migrate + `test:agent-accounts`, `test:profile-mcp`, `test:proposals` pass;
+  - fresh Anvil + fresh database `prigenfi_browser_20261207` + `pnpm build --force` + `test:browser` **33/33**.
+- Failures along the way:
+  - The first `test:proposals` run failed: Next loaded `SEPOLIA_RPC_URL` from `apps/web/.env.local` while the test process did not have it. It passed with `SEPOLIA_RPC_URL=` set explicitly; CI has no `.env.local`.
+  - The SIWE session expired while the machine slept, so the owner signed in again.
+- Skipped: `test:contracts` (no contract changes); `verify:swap:quorum --write-evidence` (never confirmed).
+- No public deployment was made. The hosted preview still needs the owner's decision on host and database.

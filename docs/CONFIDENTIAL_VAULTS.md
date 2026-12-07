@@ -6,7 +6,7 @@ Researched 2026-12-05. The zama.org, docs.zama.org and app.zama.org websites wer
 - `zama-ai/protocol-registry`, `testnet.json` SHA-256 `68be316c…93b5`. This file is byte-identical to PrigenFi's pinned `infra/zama-registry/testnet.json` (source commit `9328399`).
 - Public announcements, found by web search and not read in full: Zama's posts on Yield.xyz integration and the Plume/NUVA/Yuzu vaults, the Zama App post, the September 2026 expansion (16 curated vaults plus a confidential swap protocol), and the June 2026 Morpho × Steakhouse launch.
 
-**Status: researched and verified against the registry only. No on-chain check has run yet.** `pnpm verify:vaults` exists but has not been run against Sepolia. No deposit has been made.
+**Status (updated 2026-12-07):** live read-only checks pass on Sepolia, and a full deposit → settlement → claim → redeem → claim round trip has run from the owner's test wallet. See "Sepolia lifecycle" below. _Original 2026-12-05 status: researched and verified against the registry only; no on-chain check or deposit yet._
 
 ## How a confidential vault works
 
@@ -100,3 +100,40 @@ Confidential vaults are the first **publicly documented, SDK-supported confident
    - an owner-approved session scoped to the router or batcher `join` selector.
 
    That last step needs an FHE-aware amount bound, because ERC-7984 amounts are encrypted.
+
+## Sepolia lifecycle — December 7, 2026 (Master B S2 and S3)
+
+Vault: **Steakhouse Confidential Prime USDC** (`steakhouse_confidential_prime_usdc`, vault `0x3DEc…801f`, deposit batcher `0xF66F…bE28`, redeem batcher `0x9f3c…8543`, share `csteakcUSDC` `0x3f07…6f71`). Owner test wallet `0xFcb3…5AC6`.
+
+Before the run, `pnpm verify:vaults` reported the catalog consistent at block 12289355, with this vault accepting deposits. Every transaction below was re-read read-only. Only hashes, blocks, batch ids and states are recorded here, never amounts or balances. Each join's decrypted joined amount was compared with the request inside `scripts/zama-owner-session.ts`, which printed only `joinedEqualsRequested: true`.
+
+The vault was joined on its own, not through a router group. The trade-off: the chosen vault is publicly visible, while the amount stays encrypted.
+
+| Step                                                        | Tx hash                                                              | Block    | Who sent it          | Verified                                                                                                                 |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| S2 operator grant on cUSDCMock to the deposit batcher (1 h) | `0x391f8e0508695db59ae5531b1e1fff32f511853d2296be09cf85197aa54a654d` | 12289381 | owner                | `OperatorSet(owner → deposit batcher)`                                                                                   |
+| S2 deposit join                                             | `0x70e2ac8abf003a6ae7e6f09885c5e88d70ec645e31e3f64e9e6d879fcf5d077f` | 12289384 | owner                | `Joined(batch 2121, owner)`; BatchRef = deposit batcher, batch **2121**, owner                                           |
+| Batch 2121 dispatch and finalize                            | —                                                                    | —        | Zama keeper          | `Pending` → `Dispatched` 16:07 → `Finalized` 16:11 (local time); no permissionless dispatch needed                       |
+| S2 claim (keeper, through Multicall3 `aggregate3`)          | `0x1f4a29dfc2c3ec27ea666cf6e945ab33e0a4dd1cdacc4e576c7db84ce0938f4b` | 12289441 | keeper `0xA90b…78B7` | csteakcUSDC `ConfidentialTransfer(deposit batcher → owner)`                                                              |
+| S2 operator grant on csteakcUSDC to the redeem batcher      | `0xb3d6699aa548cd06a2202628de96db26591494f62c2bfa724b775da87bfacae4` | 12289455 | owner                | `OperatorSet(owner → redeem batcher)`                                                                                    |
+| S2 redeem join (all shares)                                 | `0x57d3551d6fac4a3079fcbca88f27ee9c1f25d1a4be0d44ba9d920b125f494106` | 12289457 | owner                | `Joined(batch 2120, owner)` on the redeem batcher                                                                        |
+| S3 deposit join (after owner approval)                      | `0xc3db429ab76fdb0ce69248d3febb9336301c38870ff59c77a9bba2a3031a7a06` | 12289507 | owner                | `Joined(batch 2122, owner)`; operator grant still active, so no new grant                                                |
+| Redeem batch 2120 and deposit batch 2122                    | —                                                                    | —        | Zama keeper          | both `Finalized`, dispatched at the same time                                                                            |
+| Keeper claim of both batches (Multicall3)                   | `0x6c8665064ee0fc29bbc160cc95f94007223eac16b5d0fd23aae2220c44e08762` | 12289726 | keeper               | cUSDCMock `ConfidentialTransfer(redeem batcher → owner)` and csteakcUSDC `ConfidentialTransfer(deposit batcher → owner)` |
+
+**S3, end to end with the product.** A local production build served the web app and hosted MCP, connected to the operator's database with migration 0007 applied, owner sign-in on Sepolia and a server-side Sepolia RPC.
+
+1. The owner signed in with SIWE on chain 11155111 and created a research profile (markets `stablecoins` and `defi`).
+2. The agent, over hosted MCP with that profile's bearer key:
+   - researched USDC on Ethereum through DEX Screener (`research_market_search`);
+   - read the live vault status (`confidential_vault_status`: consistent, accepting deposits, at block 12289499);
+   - created deposit proposal `83f16845-ae2a-4c94-9a0a-3b9bd592afc3`, which was pending with no policy findings. Its two research references are the DEX Screener pair and the server's Sepolia vault check.
+3. The owner approved it through `/api/proposals/:id/decision`. The response said nothing was signed, sent or authorized.
+4. The owner signed the deposit outside the app (row "S3 deposit join").
+5. The owner linked the transactions with `POST /api/proposals/:id/evidence`. The server verified each receipt against the vault and stored `deposit-join` (batch 2122) and `claim` (the keeper's multicall).
+   - Correctly refused: the S2 join and S2 operator grant (`TX_BEFORE_APPROVAL`), and the join hash submitted as a claim (`EXPECTED_EVENT_MISSING`).
+   - The final proposal record has the agent → owner trail, two evidence rows, `executionAllowed:false` and no amount fields.
+
+**Signing.** The owner's test key was in the git-ignored `.env` on the owner's instruction of 2026-12-07. A git-excluded local helper answered the session script's handoffs. It was limited to Sepolia and to cUSDCMock, csteakcUSDC and this vault's two batchers, and it never printed the key. The S3 driver used the key only to sign the SIWE message. The web server ran with `PRIVATE_KEY` removed from its environment.
+
+**What this does not prove.** It does not prove an in-browser deposit flow; the browser still has no deposit UI. Nor does it prove router groups, a canceled-batch refund (`quit` or `recover`), recipient-side decryption, or anything about mainnet yield. SDK 3.7.1 has no `prepareDeposit`, which arrives in a later release. The session script uses `Vault.deposit` and `Vault.redeem` through a signer that hands every call to the owner instead.
