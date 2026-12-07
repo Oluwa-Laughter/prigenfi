@@ -13,7 +13,7 @@ Provision a dedicated PrigenFi Postgres instance and verify the exact production
 pnpm db:agents:migrate
 ```
 
-This applies the explicit, additive migrations `0001` through `0006` in `infra/migrations` (0006 adds owner strategy proposals and their append-only decision trail). Do not change an existing production database without an operator-approved migration/backup process.
+This applies the explicit, additive migrations `0001` through `0007` in `infra/migrations` (0006 adds owner strategy proposals and their append-only decision trail; 0007 adds append-only, server-verified owner transaction evidence). Do not change an existing production database without an operator-approved migration/backup process.
 
 Only after the service is deployed behind HTTPS with the preceding security configuration, the operator may set the **server-only** feature flag:
 

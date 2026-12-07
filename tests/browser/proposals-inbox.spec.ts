@@ -264,6 +264,26 @@ test.describe("signed-in proposals inbox", () => {
       ).toBeVisible();
       await expectNoOverflow(page, `approved detail at ${width}px`);
 
+      // Approved deposits can link the owner's own transactions. The only
+      // input is a transaction hash; never an amount. This local owner signed
+      // in on Anvil, so the server refuses the evidence (Sepolia only).
+      const evidenceForm = detail.locator(".proposals-evidence-form");
+      await expect(evidenceForm).toContainText("never the amount");
+      await expect(inbox.locator("input")).toHaveCount(1);
+      await expect(inbox.getByLabel(/amount/i)).toHaveCount(0);
+      await evidenceForm.getByLabel("Step").selectOption("deposit-join");
+      await evidenceForm
+        .getByLabel("Transaction hash")
+        .fill(`0x${"ab".repeat(32)}`);
+      await evidenceForm
+        .getByRole("button", { name: "Link transaction" })
+        .click();
+      await expect(inbox.getByRole("alert")).toContainText(
+        "does not match this step",
+      );
+      await expect(detail.locator(".proposals-evidence")).toHaveCount(0);
+      await expectNoOverflow(page, `evidence form at ${width}px`);
+
       const researchItem = inbox
         .locator(".proposals-list-item")
         .filter({ hasText: `Watch vault batches ${tag}` });

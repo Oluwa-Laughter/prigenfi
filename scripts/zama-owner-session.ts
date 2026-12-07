@@ -1,4 +1,5 @@
 import { setDefaultResultOrder } from "node:dns";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -19,7 +20,12 @@ import { memoryStorage, ZamaSDK } from "@zama-fhe/sdk";
 import { sepolia as sepoliaFhe, type FheChain } from "@zama-fhe/sdk/chains";
 import { node } from "@zama-fhe/sdk/node";
 import { createConfig } from "@zama-fhe/sdk/viem";
+import { BatchState, createVault } from "@zama-fhe/sdk/vaults";
 import { confidentialAssets } from "../packages/shared/src";
+import {
+  deriveConfidentialVaultCatalog,
+  type ZamaRegistrySnapshot,
+} from "../packages/shared/src/confidential-vaults";
 
 /**
  * Owner-driven Zama Sepolia session for the cUSDCMock lifecycle (Master B S1).
@@ -41,6 +47,15 @@ import { confidentialAssets } from "../packages/shared/src";
  *   tsx scripts/zama-owner-session.ts --owner 0x.. --handoff <dir> decrypt --expect <units>
  *   tsx scripts/zama-owner-session.ts --owner 0x.. --handoff <dir> transfer --to 0x.. --amount <units>
  *   tsx scripts/zama-owner-session.ts --owner 0x.. --handoff <dir> unshield --amount <units>
+ *
+ * Confidential vault commands (vault picked by catalog id from the pinned,
+ * hash-checked registry; single vault, no group):
+ *   ... vault-deposit --vault <id> --amount <units>     join the deposit batch
+ *   ... vault-status  --vault <id> --side deposit|redeem --batch <id>   read-only
+ *   ... vault-dispatch --vault <id> --side deposit|redeem   permissionless dispatch
+ *   ... vault-claim   --vault <id> --side deposit|redeem --batch <id>
+ *   ... vault-redeem-all --vault <id>                   redeem every share held
+ * Joins report only whether the decrypted joined amount equals the request.
  */
 
 // On hosts without a working IPv6 route, Node's default 250 ms per-address
@@ -68,10 +83,18 @@ function address(name: string): Address {
   return getAddress(raw);
 }
 
-const command = ["decrypt", "transfer", "unshield"].find((c) =>
-  process.argv.includes(c),
-);
-if (!command) throw new Error("command: decrypt | transfer | unshield");
+const COMMANDS = [
+  "decrypt",
+  "transfer",
+  "unshield",
+  "vault-deposit",
+  "vault-status",
+  "vault-dispatch",
+  "vault-claim",
+  "vault-redeem-all",
+] as const;
+const command = COMMANDS.find((c) => process.argv.includes(c));
+if (!command) throw new Error(`command: ${COMMANDS.join(" | ")}`);
 const owner = address("owner");
 const handoff = resolve(arg("handoff") ?? "");
 if (!arg("handoff")) throw new Error("--handoff <dir>");
@@ -224,6 +247,43 @@ function summary(result: { txHash: Hex; receipt: unknown }) {
   };
 }
 
+async function pinnedVault() {
+  const id = arg("vault");
+  if (!id) throw new Error("--vault <catalog id>");
+  const dirPath = "infra/zama-registry";
+  const raw = await readFile(`${dirPath}/testnet.json`);
+  const manifest = JSON.parse(
+    await readFile(`${dirPath}/manifest.json`, "utf8"),
+  ) as { files_sha256sum: Record<string, string> };
+  const sha256 = createHash("sha256").update(raw).digest("hex");
+  if (manifest.files_sha256sum["testnet.json"] !== sha256)
+    throw new Error("REGISTRY_HASH_MISMATCH");
+  const entry = deriveConfidentialVaultCatalog(
+    JSON.parse(raw.toString("utf8")) as ZamaRegistrySnapshot,
+  ).vaults.find((v) => v.id === id);
+  if (!entry) throw new Error(`UNKNOWN_VAULT ${id}`);
+  const deposit = entry.depositBatchers.find((b) => !b.retired);
+  const redeem = entry.redeemBatchers.find((b) => !b.retired);
+  if (!deposit || !redeem) throw new Error("NO_ACTIVE_BATCHER");
+  const vault = createVault(sdk, {
+    vault: entry.vault,
+    depositBatcher: deposit.address,
+    redeemBatcher: redeem.address,
+  });
+  // The SDK cross-checks both batchers against the vault before any write.
+  await vault.vaultAddress();
+  return { entry, vault };
+}
+function side(): "deposit" | "redeem" {
+  const value = arg("side");
+  if (value !== "deposit" && value !== "redeem")
+    throw new Error("--side deposit|redeem");
+  return value;
+}
+const STATE_NAME = Object.fromEntries(
+  Object.entries(BatchState).map(([k, v]) => [v, k]),
+) as Record<number, string>;
+
 if (command === "decrypt") {
   const expected = units("expect");
   const balance = await withRelayerRetry(() => token.balanceOf(owner));
@@ -244,9 +304,74 @@ if (command === "decrypt") {
     token.confidentialTransfer(to, amount),
   );
   console.log(json({ command, token: TOKEN, to, ...summary(result) }));
-} else {
+} else if (command === "unshield") {
   const amount = units("amount");
   const result = await withRelayerRetry(() => token.unshield(amount));
   console.log(json({ command, token: TOKEN, ...summary(result) }));
+} else {
+  const { entry, vault } = await pinnedVault();
+  const base = { command, vault: entry.id, vaultAddress: entry.vault };
+  if (command === "vault-deposit" || command === "vault-redeem-all") {
+    let amount: bigint;
+    if (command === "vault-deposit") amount = units("amount");
+    else {
+      const shares = await vault.cShare();
+      amount = await withRelayerRetry(() => shares.balanceOf(owner));
+      if (amount === 0n) throw new Error("NO_SHARES_TO_REDEEM");
+    }
+    const batcher =
+      command === "vault-deposit" ? vault.depositBatcher : vault.redeemBatcher;
+    const result = await withRelayerRetry(() =>
+      command === "vault-deposit"
+        ? vault.deposit(amount)
+        : vault.redeem(amount),
+    );
+    const joined = await withRelayerRetry(() =>
+      batcher.depositOf(result.batchId, owner),
+    );
+    console.log(
+      json({
+        ...base,
+        batcher: batcher.address,
+        ...summary(result),
+        batchId: result.batchId,
+        beneficiary: result.beneficiary,
+        joinedEqualsRequested: joined === amount,
+      }),
+    );
+  } else {
+    const which = side();
+    const batcher =
+      which === "deposit" ? vault.depositBatcher : vault.redeemBatcher;
+    if (command === "vault-dispatch") {
+      const result = await batcher.dispatchBatch();
+      console.log(json({ ...base, side: which, ...summary(result) }));
+    } else {
+      const batchId = units("batch");
+      if (command === "vault-claim") {
+        const result = await batcher.claim(batchId, owner);
+        console.log(
+          json({ ...base, side: which, batchId, ...summary(result) }),
+        );
+      } else {
+        const state = await batcher.batchState(batchId);
+        console.log(
+          json({
+            ...base,
+            side: which,
+            batcher: batcher.address,
+            batchId,
+            state: STATE_NAME[state] ?? state,
+            currentBatchId: await batcher.currentBatchId(),
+            paused: await batcher.paused(),
+            secondsUntilDispatchable:
+              await batcher.timeUntilDispatchable(batchId),
+            dispatchedAt: await batcher.batchDispatchedAt(batchId),
+            callbackDeadline: await batcher.batchCallbackDeadline(batchId),
+          }),
+        );
+      }
+    }
+  }
 }
 process.exit(0);

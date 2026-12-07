@@ -14,7 +14,7 @@ Milestone 2 now has a crypto-agile owner model (`docs/POST_QUANTUM_READINESS.md`
 4. **Milestone 3:** ~~Zama Sepolia token lifecycle with the test wallet~~ done 2026-12-07 (`docs/ZAMA_INTEGRATION.md`). Remaining: the confidential vault deposit → claim → redeem lifecycle (Master B S2); ConfidentialSwap RFQ ABI and pairs from Zama. **Owner:** remove `PRIVATE_KEY` from `.env` once Master B ends, and treat that test key as exposed to local tooling.
 5. **Milestone 4 (in progress):** typed proposals, policy, migration 0006, `/api/proposals`, the `/agents` inbox and four MCP tools merged 2026-12-06 (`docs/AGENT_ORCHESTRATION.md`). Remaining:
    - the owner-signed deposit itself (SDK `prepareDeposit`, signed in the owner's wallet);
-   - a place on the append-only trail for owner-supplied tx-hash evidence (Master B phase S3);
+   - ~~a place on the append-only trail for owner-supplied tx-hash evidence~~ done 2026-12-07: migration 0007, `POST /api/proposals/:id/evidence`, server-side receipt verification, inbox "Link transaction" form;
    - the live Sepolia deposit-proposal path end to end, which so far has run only with a labelled fixture vault status in a disposable database.
 6. ~~**Evidence-writing scripts**~~ done 2026-12-06: `verify:zama` and `verify:swap` write only with `--write-evidence` and merge with history (`scripts/lib/evidence.ts`).
 7. **Milestone 5:** durable jobs, order/fill reconciliation, finality and verified accounting.

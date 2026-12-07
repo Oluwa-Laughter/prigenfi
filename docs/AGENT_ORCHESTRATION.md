@@ -27,9 +27,14 @@ This is roadmap milestone 4. It connects agent research to an explicit owner dec
    - The owner reviews proposals in the `/agents` inbox and approves or rejects them. `GET /api/proposals`, `GET /api/proposals/:id` and `POST /api/proposals/:id/decision` all require the live SIWE/ERC-1271 session, and writes require the exact app Origin.
    - **Approved means only that the owner agreed.** It is not a signature, not a transaction and not permission for an agent to move funds. The UI says so, and on approval of a deposit it shows the next step: "you will sign the deposit yourself in your wallet; nothing has been sent".
    - The owner can withdraw an approval. The agent can read the decision with `agent_proposal_status`, for its own proposals only.
-5. **Owner-signed execution (not built).** The owner would open the deposit flow, re-check live vault status, enter the amount, and sign the confidential deposit (shield/encrypt, batcher join) in their own wallet. PrigenFi does not build, request or send this transaction today.
+5. **Owner-signed execution (outside the app).** The browser deposit flow is not built. The owner signs the confidential deposit (operator grant, then the encrypted batcher join) in their own wallet. Today that means `scripts/zama-owner-session.ts vault-deposit`, which drives the official SDK and hands every signature and transaction to the owner. PrigenFi's server never builds, requests or sends the transaction.
+6. **Transaction evidence (migration 0007).** After signing, the owner links each transaction hash to the approved proposal with `POST /api/proposals/:id/evidence` (step `operator-grant`, `deposit-join` or `claim`), or with the inbox's "Link transaction" form.
+   - The request needs the live owner session and the exact Origin.
+   - The proposal must be an **approved** deposit proposal of that owner, on Sepolia.
+   - The server fetches the receipt from its own `SEPOLIA_RPC_URL` and verifies it with `verifyDepositEvidence` (`@prigenfi/shared/proposal-evidence`). The transaction must have succeeded and been mined after the approval. Grants and joins must be sent by the owner to this vault's confidential asset or deposit batcher, with `OperatorSet` or `Joined(batchId, owner)`. A claim (often a keeper's multicall) must move this vault's shares from its deposit batcher to the owner.
+   - Only public facts are stored: step, hash, block, target and batch id. Amounts are never read. An unknown or pending hash returns `RECEIPT_UNAVAILABLE` and stores nothing.
 
-## Storage (migration 0006)
+## Storage (migrations 0006 and 0007)
 
 - `prigenfi_strategy_proposals`: owner address and chain, agent profile, kind, validated proposal JSON, policy snapshot (findings, vault, live status at proposal time), status `pending | approved | rejected | expired | withdrawn`, expiry and decision time.
   - `UNIQUE (agent_id, idempotency_key)`: retrying the same key with the same content replays; the same key with different content returns `IDEMPOTENCY_CONFLICT`.
@@ -38,7 +43,12 @@ This is roadmap milestone 4. It connects agent research to an explicit owner dec
 - `prigenfi_strategy_proposal_decisions`: append-only trail (`proposed`, `approved`, `rejected`, `withdrawn` and system `expired`), with per-proposal owner idempotency keys. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE`.
 - Expiry is applied atomically on read and decision. Due `pending` or `approved` rows become `expired` and get a `system` audit row.
 
-Apply it with `pnpm db:agents:migrate`, never from a web request.
+- `prigenfi_strategy_proposal_evidence` (migration 0007): verified owner transaction facts.
+  - Constraints: `chain_id = 11155111` and a lowercase 32-byte hash, with `UNIQUE (proposal_id, tx_hash)` and `UNIQUE (proposal_id, idempotency_key)`.
+  - It has no amount, calldata or signature column.
+  - Append-only, using the same triggers as the decision trail.
+
+Apply them with `pnpm db:agents:migrate`, never from a web request.
 
 ## Evidence
 
@@ -48,10 +58,16 @@ Apply it with `pnpm db:agents:migrate`, never from a web request.
 - `pnpm test:proposals` (`scripts/verify-proposals.ts`): disposable Anvil + Postgres + `next start`. It covers two-owner isolation for the API and MCP, unauthenticated and cross-origin refusals, idempotent create and decide, conflicts, scope denial, policy refusals, deposit refused without live status, approve, replay, withdraw, reject and expire with the audit trail, the pending cap, database guards (append-only trail, no amount keys) and key revocation.
   - The deposit approval path uses a **labelled fixture** vault status as input to the pure policy, because the disposable server has no Sepolia RPC. That is not a Sepolia observation.
 - `tests/browser/proposals-inbox.spec.ts`: 320 to 1440 px, signed out and signed in (approve a deposit, reject research), no overflow, no amount input, and no wallet signing request. No screenshots.
+  - After approval, the only input is the transaction-hash field. Linking an Anvil-session hash is refused with a plain-language error.
+- `tests/proposal-evidence.test.ts`: receipt shapes from the real Sepolia join, operator grant and Multicall3 keeper claim of 2026-12-07. Wrong chain, reverted, pre-approval, foreign sender, wrong target, a join for another account, another operator, shares paid to someone else and shares from another sender are each rejected. The input schema refuses amounts.
+- `pnpm test:proposals` also covers the evidence route:
+  - 401, 403, 400 (bad hash, unknown step, smuggled amount) and 404 for another owner;
+  - `NOT_A_DEPOSIT` and `WRONG_CHAIN` refusals;
+  - database guards: append-only, Sepolia-only.
 
 ## Still missing
 
-- The owner-signed deposit flow itself: shield or encrypt, the batcher join and claim, a fresh live vault check at signing time, and the owner entering the amount in the browser.
+- The in-browser owner-signed deposit flow: shield or encrypt, the batcher join and claim, a fresh live vault check at signing time, and the owner entering the amount in the browser wallet. Today the owner signs outside the app and links the hashes (step 6).
 - A live Sepolia vault status in these runs. Deposit proposals through the hosted endpoint are refused until the operator configures `SEPOLIA_RPC_URL`.
 - OAuth 2.1 for hosted MCP (still a service-token preview), notifications to the owner, and proposal history beyond the latest 100.
 - Durable execution, settlement tracking, accounting and any agent execution authority (milestones 5 and later).

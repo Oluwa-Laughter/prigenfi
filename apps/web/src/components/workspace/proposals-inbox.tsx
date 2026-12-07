@@ -54,6 +54,33 @@ type Proposal = {
     toStatus: string;
     at: string;
   }[];
+  evidence?: {
+    step: EvidenceStep;
+    label: string;
+    txHash: string;
+    blockNumber: string;
+    target: string;
+    batchId: string | null;
+    linkedAt: string;
+  }[];
+};
+type EvidenceStep = "operator-grant" | "deposit-join" | "claim";
+const EVIDENCE_STEPS: { value: EvidenceStep; label: string }[] = [
+  { value: "operator-grant", label: "Let the deposit batcher take the asset" },
+  { value: "deposit-join", label: "Join the deposit batch" },
+  { value: "claim", label: "Claim vault shares" },
+];
+const EVIDENCE_ERROR: Record<string, string> = {
+  INVALID_EVIDENCE: "Enter a full transaction hash (0x and 64 hex characters)",
+  EVIDENCE_NOT_ALLOWED:
+    "Transactions can be linked only to a deposit proposal you approved",
+  EVIDENCE_CONFLICT: "This transaction is already linked to this proposal",
+  RECEIPT_UNAVAILABLE:
+    "The transaction was not found on Sepolia yet. Wait for it to be mined, then try again",
+  SERVER_RPC_NOT_CONFIGURED:
+    "This server cannot read Sepolia, so it cannot check the transaction",
+  EVIDENCE_REJECTED:
+    "The transaction does not match this step: it must succeed, come from your wallet after you approved, and reach this vault's contracts",
 };
 type Session =
   | { state: "loading" }
@@ -128,6 +155,9 @@ export function ProposalsInbox() {
   const [proposals, setProposals] = useState<Proposal[] | null>(null);
   const [selected, setSelected] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
+  const [evidenceStep, setEvidenceStep] =
+    useState<EvidenceStep>("deposit-join");
+  const [evidenceHash, setEvidenceHash] = useState("");
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<{ id: string; text: string } | null>(
     null,
@@ -195,6 +225,33 @@ export function ProposalsInbox() {
       setNow(Date.now());
     } catch (e) {
       setError(e instanceof Error ? e.message : "PROPOSAL_UNAVAILABLE");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function linkEvidence(step: EvidenceStep, txHash: string) {
+    if (!selected || !walletMatches) return;
+    setBusy(true);
+    setError("");
+    setOutcome(null);
+    try {
+      const res = await request(
+        "/api/proposals/" + encodeURIComponent(selected.id) + "/evidence",
+        "POST",
+        { step, txHash: txHash.trim(), idempotencyKey: newKey() },
+      );
+      if (res.executionAllowed !== false || res.transactionSent !== false)
+        throw new Error("UNEXPECTED_EVIDENCE_RESPONSE");
+      setSelected(res.proposal as Proposal);
+      setEvidenceHash("");
+      setOutcome({
+        id: selected.id,
+        text: "Linked. PrigenFi checked the transaction on Sepolia and recorded its hash, block and contract. No amount is stored.",
+      });
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "EVIDENCE_FAILED";
+      setError(EVIDENCE_ERROR[code] ?? code);
     } finally {
       setBusy(false);
     }
@@ -479,6 +536,73 @@ export function ProposalsInbox() {
                   {outcome.text}
                 </p>
               )}
+              {selected.kind === "confidential-vault-deposit" &&
+                (selected.evidence?.length ?? 0) > 0 && (
+                  <>
+                    <h4>Linked transactions</h4>
+                    <ol className="proposals-evidence">
+                      {selected.evidence?.map((e) => (
+                        <li key={e.txHash}>
+                          {e.label}:{" "}
+                          <code title={e.txHash}>
+                            {e.txHash.slice(0, 10)}…{e.txHash.slice(-6)}
+                          </code>{" "}
+                          in Sepolia block {e.blockNumber}
+                          {e.batchId !== null && `, batch ${e.batchId}`}
+                        </li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+              {selected.kind === "confidential-vault-deposit" &&
+                selected.status === "approved" && (
+                  <form
+                    className="agent-account-form proposals-evidence-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void linkEvidence(evidenceStep, evidenceHash);
+                    }}
+                  >
+                    <p>
+                      After you sign a deposit step in your own wallet, link its
+                      transaction here. PrigenFi checks it on Sepolia and keeps
+                      only the hash, block and contract, never the amount.
+                    </p>
+                    <label>
+                      Step{" "}
+                      <select
+                        value={evidenceStep}
+                        onChange={(e) =>
+                          setEvidenceStep(e.target.value as EvidenceStep)
+                        }
+                      >
+                        {EVIDENCE_STEPS.map((step) => (
+                          <option key={step.value} value={step.value}>
+                            {step.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Transaction hash{" "}
+                      <input
+                        autoComplete="off"
+                        spellCheck={false}
+                        pattern="0x[0-9a-fA-F]{64}"
+                        placeholder="0x…"
+                        value={evidenceHash}
+                        onChange={(e) => setEvidenceHash(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="agent-account-secondary"
+                      disabled={busy || !walletMatches || !evidenceHash}
+                    >
+                      Link transaction
+                    </button>
+                  </form>
+                )}
               {selected.decisions && (
                 <>
                   <h4>History</h4>

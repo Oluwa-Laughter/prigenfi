@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { PINNED_CONFIDENTIAL_VAULT_CATALOG } from "@prigenfi/shared/confidential-vault-pinned";
+import { CONFIDENTIAL_VAULT_CHAIN_ID } from "@prigenfi/shared/confidential-vaults";
 import type { ConfidentialVaultStatusForPolicy } from "@prigenfi/shared/confidential-vault-status";
 import {
   APPROVAL_MEANING,
@@ -12,6 +13,15 @@ import {
   type StrategyProposalDraft,
   strategyProposalSubmissionSchema,
 } from "@prigenfi/shared/strategy-proposals";
+import {
+  EVIDENCE_STEP_LABEL,
+  type EvidenceReceipt,
+  type EvidenceRejection,
+  type EvidenceStep,
+  ownerEvidenceSchema,
+  verifyDepositEvidence,
+} from "@prigenfi/shared/proposal-evidence";
+import type { Address, Hex } from "viem";
 import { agentDb } from "./db";
 
 /**
@@ -58,6 +68,15 @@ type DecisionRow = {
   to_status: ProposalStatus;
   created_at: Date;
 };
+type EvidenceRow = {
+  step: EvidenceStep;
+  chain_id: number;
+  tx_hash: string;
+  block_number: string;
+  target_address: string;
+  batch_id: string | null;
+  created_at: Date;
+};
 type StoredPolicy = {
   findings: { code: string; severity: string; detail: string }[];
   vault: { id: string; name: string; confidentialAsset: string } | null;
@@ -81,7 +100,11 @@ function canonical(value: unknown): string {
 const hash = (value: unknown) =>
   createHash("sha256").update(canonical(value)).digest("hex");
 
-function ownerRecord(row: ProposalRow, decisions?: DecisionRow[]) {
+function ownerRecord(
+  row: ProposalRow,
+  decisions?: DecisionRow[],
+  evidence?: EvidenceRow[],
+) {
   return {
     id: row.id,
     kind: row.kind,
@@ -111,6 +134,20 @@ function ownerRecord(row: ProposalRow, decisions?: DecisionRow[]) {
             fromStatus: d.from_status,
             toStatus: d.to_status,
             at: d.created_at.toISOString(),
+          })),
+        }
+      : {}),
+    ...(evidence
+      ? {
+          evidence: evidence.map((e) => ({
+            step: e.step,
+            label: EVIDENCE_STEP_LABEL[e.step],
+            chainId: e.chain_id,
+            txHash: e.tx_hash,
+            blockNumber: e.block_number,
+            target: e.target_address,
+            batchId: e.batch_id,
+            linkedAt: e.created_at.toISOString(),
           })),
         }
       : {}),
@@ -300,7 +337,11 @@ async function ownerProposalWithTrail(
   const decisions = await tx<DecisionRow[]>`
     SELECT actor,action,from_status,to_status,created_at
     FROM prigenfi_strategy_proposal_decisions WHERE proposal_id=${id} ORDER BY id`;
-  return ownerRecord(rows[0], decisions);
+  const evidence = await tx<EvidenceRow[]>`
+    SELECT step,chain_id,tx_hash,block_number::text,target_address,
+      batch_id::text,created_at
+    FROM prigenfi_strategy_proposal_evidence WHERE proposal_id=${id} ORDER BY id`;
+  return ownerRecord(rows[0], decisions, evidence);
 }
 
 export async function getOwnerProposal(owner: ProposalOwner, id: string) {
@@ -364,5 +405,108 @@ export async function decideOwnerProposal(
       VALUES (${id},'owner',${past},${rows[0].status},${next},${idempotencyKey})`;
     const proposal = await ownerProposalWithTrail(tx, owner, id);
     return proposal ? { status: "decided", proposal } : { status: "not_found" };
+  });
+}
+
+export type EvidenceResult =
+  | { status: "invalid" }
+  | { status: "not_found" }
+  | { status: "not_allowed"; reason: "NOT_A_DEPOSIT" | "NOT_APPROVED" }
+  | { status: "conflict" }
+  | { status: "unverifiable" }
+  | { status: "rejected"; reason: EvidenceRejection }
+  | { status: "linked" | "replayed"; proposal: OwnerProposalRecord };
+
+/**
+ * Link an owner-supplied Sepolia transaction to an APPROVED deposit proposal.
+ * The receipt is fetched by the server (`fetchReceipt`) and verified against
+ * the proposal's vault before anything is stored. Only public facts are
+ * stored; no amount is read. Returns "unverifiable" when the receipt cannot be
+ * fetched (unknown hash, pending tx, or RPC failure); nothing is stored then.
+ */
+export async function attachOwnerEvidence(
+  owner: ProposalOwner,
+  id: string,
+  input: unknown,
+  fetchReceipt: (txHash: Hex) => Promise<EvidenceReceipt | null>,
+): Promise<EvidenceResult> {
+  const parsed = ownerEvidenceSchema.safeParse(input);
+  if (!parsed.success) return { status: "invalid" };
+  const { txHash, step, idempotencyKey } = parsed.data;
+  const sql = agentDb();
+  const found = await sql<
+    {
+      kind: ProposalKind;
+      status: ProposalStatus;
+      proposal: StrategyProposalDraft;
+      decided_at: Date | null;
+    }[]
+  >`
+    SELECT kind,status,proposal,decided_at FROM prigenfi_strategy_proposals
+    WHERE id=${id} AND owner_address=${owner.address}
+      AND account_chain_id=${owner.chainId}`;
+  if (!found.length) return { status: "not_found" };
+  const row = found[0];
+  if (
+    row.kind !== "confidential-vault-deposit" ||
+    row.proposal.kind !== row.kind
+  )
+    return { status: "not_allowed", reason: "NOT_A_DEPOSIT" };
+  const replay = await sql<{ tx_hash: string; step: string }[]>`
+    SELECT tx_hash,step FROM prigenfi_strategy_proposal_evidence
+    WHERE proposal_id=${id} AND idempotency_key=${idempotencyKey}`;
+  if (replay.length) {
+    if (replay[0].tx_hash !== txHash || replay[0].step !== step)
+      return { status: "conflict" };
+    const proposal = await getOwnerProposal(owner, id);
+    return proposal
+      ? { status: "replayed", proposal }
+      : { status: "not_found" };
+  }
+  if (row.status !== "approved" || !row.decided_at)
+    return { status: "not_allowed", reason: "NOT_APPROVED" };
+  // Evidence is Sepolia-only; refuse other chains before any RPC read.
+  if (owner.chainId !== CONFIDENTIAL_VAULT_CHAIN_ID)
+    return { status: "rejected", reason: "WRONG_CHAIN" };
+  const vaultId = row.proposal.vaultId;
+  const vault = PINNED_CONFIDENTIAL_VAULT_CATALOG.vaults.find(
+    (v) => v.id === vaultId,
+  );
+  if (!vault) return { status: "not_allowed", reason: "NOT_A_DEPOSIT" };
+  let receipt: EvidenceReceipt | null;
+  try {
+    receipt = await fetchReceipt(txHash);
+  } catch {
+    receipt = null;
+  }
+  if (!receipt) return { status: "unverifiable" };
+  const verdict = verifyDepositEvidence({
+    step,
+    txHash,
+    chainId: owner.chainId,
+    owner: owner.address as Address,
+    approvedAtSeconds: Math.floor(row.decided_at.getTime() / 1000),
+    vault,
+    receipt,
+  });
+  if (!verdict.ok) return { status: "rejected", reason: verdict.reason };
+  const e = verdict.evidence;
+  return sql.begin(async (tx): Promise<EvidenceResult> => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
+    const current = await tx<{ status: ProposalStatus }[]>`
+      SELECT status FROM prigenfi_strategy_proposals WHERE id=${id} FOR UPDATE`;
+    if (current[0]?.status !== "approved")
+      return { status: "not_allowed", reason: "NOT_APPROVED" };
+    const inserted = await tx`
+      INSERT INTO prigenfi_strategy_proposal_evidence
+        (proposal_id,step,chain_id,tx_hash,block_number,target_address,
+         batch_id,idempotency_key)
+      VALUES (${id},${e.step},${e.chainId},${e.txHash},
+        ${e.blockNumber.toString()},${e.target.toLowerCase()},
+        ${e.batchId === null ? null : e.batchId.toString()},${idempotencyKey})
+      ON CONFLICT DO NOTHING RETURNING id`;
+    if (!inserted.length) return { status: "conflict" };
+    const proposal = await ownerProposalWithTrail(tx, owner, id);
+    return proposal ? { status: "linked", proposal } : { status: "not_found" };
   });
 }

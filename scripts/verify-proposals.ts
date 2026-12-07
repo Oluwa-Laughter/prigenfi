@@ -528,6 +528,57 @@ assert.ok(
 );
 outputs.push(JSON.stringify(depositApproved.value));
 
+// Owner tx evidence (migration 0007): only the owner, same-origin, strict
+// input, approved deposit proposals and Sepolia. The positive path needs a
+// real Sepolia receipt and is exercised by Master B S3, not here.
+const someHash = `0x${"ab".repeat(32)}`;
+const evidence = (id: string) => `/api/proposals/${id}/evidence`;
+const goodEvidence = () => ({
+  step: "deposit-join",
+  txHash: someHash,
+  idempotencyKey: randomUUID(),
+});
+assert.equal(
+  (await api(evidence(depositId), "POST", goodEvidence())).status,
+  401,
+);
+assert.equal(
+  (
+    await api(
+      evidence(depositId),
+      "POST",
+      goodEvidence(),
+      ownerA,
+      "https://forged.invalid",
+    )
+  ).status,
+  403,
+);
+for (const invalid of [
+  { ...goodEvidence(), txHash: "0x1234" },
+  { ...goodEvidence(), step: "withdraw" },
+  { ...goodEvidence(), amount: "1000000" },
+])
+  assert.equal(
+    (await api(evidence(depositId), "POST", invalid, ownerA)).status,
+    400,
+  );
+assert.equal(
+  (await api(evidence(depositId), "POST", goodEvidence(), ownerB)).status,
+  404,
+);
+const notDeposit = await api(evidence(first), "POST", goodEvidence(), ownerA);
+assert.equal(notDeposit.status, 409);
+assert.equal(notDeposit.value.reason, "NOT_A_DEPOSIT");
+const wrongChain = await api(
+  evidence(depositId),
+  "POST",
+  goodEvidence(),
+  ownerA,
+);
+assert.equal(wrongChain.status, 422);
+assert.equal(wrongChain.value.reason, "WRONG_CHAIN");
+
 // Pending cap per agent profile.
 const capAgent = await profileWithKey(ownerB, ["stablecoins"]);
 const cap = {
@@ -554,6 +605,28 @@ assert.equal(
     })
   ).status,
   "full",
+);
+
+// Evidence rows are append-only and Sepolia-only at the database level.
+const evidenceRow = await sql<{ id: string }[]>`
+  INSERT INTO prigenfi_strategy_proposal_evidence
+    (proposal_id,step,chain_id,tx_hash,block_number,target_address,idempotency_key)
+  VALUES (${depositId},'claim',11155111,${someHash},1,
+    ${pinnedVault.depositBatchers[0].address.toLowerCase()},${randomUUID()})
+  RETURNING id::text`;
+await assert.rejects(
+  sql`UPDATE prigenfi_strategy_proposal_evidence SET block_number=2 WHERE id=${evidenceRow[0].id}`,
+  /APPEND_ONLY/,
+);
+await assert.rejects(
+  sql`DELETE FROM prigenfi_strategy_proposal_evidence WHERE id=${evidenceRow[0].id}`,
+  /APPEND_ONLY/,
+);
+await assert.rejects(
+  sql`INSERT INTO prigenfi_strategy_proposal_evidence
+    (proposal_id,step,chain_id,tx_hash,block_number,target_address,idempotency_key)
+    VALUES (${depositId},'claim',1,${`0x${"cd".repeat(32)}`},1,
+      ${pinnedVault.depositBatchers[0].address.toLowerCase()},${randomUUID()})`,
 );
 
 // Database guards: append-only trail, no amount keys in stored proposals.

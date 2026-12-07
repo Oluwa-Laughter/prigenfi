@@ -4760,6 +4760,14 @@ textarea:focus-visible {
   flex: none;
   color: #745bac;
 }
+.proposals-evidence-form {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #ebe4f3;
+}
+.proposals-evidence code {
+  font-size: 12px;
+}
 .proposals-outcome {
   padding: 12px 14px;
   border-radius: 10px;

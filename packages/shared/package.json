@@ -19,6 +19,7 @@
     "./confidential-vaults": "./src/confidential-vaults.ts",
     "./confidential-vault-pinned": "./src/confidential-vault-pinned.ts",
     "./confidential-vault-status": "./src/confidential-vault-status.ts",
+    "./proposal-evidence": "./src/proposal-evidence.ts",
     "./strategy-proposals": "./src/strategy-proposals.ts"
   },
   "scripts": {

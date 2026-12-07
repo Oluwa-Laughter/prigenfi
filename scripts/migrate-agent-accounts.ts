@@ -12,6 +12,7 @@ async function main() {
     "0004_owner_market_watchlist.sql",
     "0005_erc1271_session_authority.sql",
     "0006_owner_strategy_proposals.sql",
+    "0007_strategy_proposal_evidence.sql",
   ];
   const sql = agentDb();
   for (const filename of migrations) {
