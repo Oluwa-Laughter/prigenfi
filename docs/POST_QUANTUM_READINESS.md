@@ -21,6 +21,7 @@ PrigenFi cannot switch Ethereum or Zama to post-quantum cryptography on its own.
 | EOA wallet sign-in                         | secp256k1 ECDSA                 | vulnerable                           | wallet/Ethereum | Prefer smart-account sign-in                            |
 | Smart-account sign-in                      | ERC-1271 → account's signers    | crypto-agile                         | wallet          | Agile account + ERC-7739 nested signatures              |
 | Session tokens, MCP keys, challenge nonces | 256/128-bit CSPRNG + SHA-256    | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
+| MCP OAuth codes and tokens, PKCE S256      | 256-bit CSPRNG + SHA-256        | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
 | Authority proofs                           | AES-256-GCM                     | resistant (symmetric)                | PrigenFi        | Rotate key per environment                              |
 | v0.1 account owner                         | single ECDSA                    | vulnerable                           | PrigenFi        | Superseded by v0.2 agile account                        |
 | v0.2 account owner                         | ERC-7913 threshold signers      | crypto-agile                         | PrigenFi        | Add a reviewed PQ verifier, then `rotateSigner`         |

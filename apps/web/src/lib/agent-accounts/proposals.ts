@@ -304,6 +304,87 @@ export async function agentProposalStatus(
   });
 }
 
+export const PROPOSAL_LIST_MAX = 50;
+const cursorPattern =
+  /^v1\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const encodeProposalCursor = (id: string) =>
+  Buffer.from(`v1.${id}`, "utf8").toString("base64url");
+function decodeProposalCursor(cursor: string): string | null {
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(cursor)) return null;
+  return (
+    cursorPattern.exec(
+      Buffer.from(cursor, "base64url").toString("utf8"),
+    )?.[1] ?? null
+  );
+}
+
+export type AgentProposalPage =
+  | { status: "invalid_cursor" }
+  | {
+      status: "ok";
+      proposals: ReturnType<typeof agentRecord>[];
+      nextCursor: string | null;
+    };
+
+/**
+ * Keyset-paginated list of the proposals THIS profile submitted to its owner,
+ * newest first. The cursor is an opaque reference to the last proposal seen;
+ * a cursor that is not one of this profile's own proposals is rejected, so it
+ * can never reveal another agent's or another owner's data.
+ */
+export async function listAgentProposals(
+  agent: ProposalAgent,
+  options: { cursor?: string; limit?: number; status?: ProposalStatus } = {},
+): Promise<AgentProposalPage> {
+  const limit = Math.min(Math.max(options.limit ?? 20, 1), PROPOSAL_LIST_MAX);
+  const after = options.cursor ? decodeProposalCursor(options.cursor) : null;
+  if (options.cursor && !after) return { status: "invalid_cursor" };
+  const status = options.status ?? null;
+  const sql = agentDb();
+  return sql.begin(async (tx): Promise<AgentProposalPage> => {
+    await expireDue(tx, {
+      address: agent.ownerAddress,
+      chainId: agent.chainId,
+    });
+    if (after) {
+      const own = await tx<{ id: string }[]>`
+        SELECT id FROM prigenfi_strategy_proposals
+        WHERE id=${after} AND agent_id=${agent.agentId}
+          AND owner_address=${agent.ownerAddress} AND account_chain_id=${agent.chainId}`;
+      if (!own.length) return { status: "invalid_cursor" };
+    }
+    // The anchor row's own timestamp is compared in SQL, at full precision.
+    const rows = after
+      ? await tx<Omit<ProposalRow, "agent_label">[]>`
+          SELECT p.id,p.agent_id,p.kind,p.proposal,p.policy,p.status,p.request_hash,
+            p.created_at,p.expires_at,p.decided_at
+          FROM prigenfi_strategy_proposals p,
+            (SELECT created_at,id FROM prigenfi_strategy_proposals WHERE id=${after}) c
+          WHERE p.agent_id=${agent.agentId} AND p.owner_address=${agent.ownerAddress}
+            AND p.account_chain_id=${agent.chainId}
+            AND (${status}::text IS NULL OR p.status=${status}::text)
+            AND (p.created_at,p.id) < (c.created_at,c.id)
+          ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit + 1}`
+      : await tx<Omit<ProposalRow, "agent_label">[]>`
+          SELECT id,agent_id,kind,proposal,policy,status,request_hash,
+            created_at,expires_at,decided_at
+          FROM prigenfi_strategy_proposals
+          WHERE agent_id=${agent.agentId} AND owner_address=${agent.ownerAddress}
+            AND account_chain_id=${agent.chainId}
+            AND (${status}::text IS NULL OR status=${status}::text)
+          ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}`;
+    const page = rows.slice(0, limit);
+    return {
+      status: "ok",
+      proposals: page.map(agentRecord),
+      nextCursor:
+        rows.length > limit
+          ? encodeProposalCursor(page[page.length - 1].id)
+          : null,
+    };
+  });
+}
+
 const selectOwnerRows = `
   SELECT p.id,p.agent_id,a.label AS agent_label,p.kind,p.proposal,p.policy,p.status,
     p.request_hash,p.created_at,p.expires_at,p.decided_at

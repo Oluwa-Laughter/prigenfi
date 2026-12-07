@@ -15,6 +15,9 @@ export const RATE_LIMITS = {
   evidence: 30,
   "watchlist-read": 240,
   "watchlist-write": 60,
+  "oauth-register": 10,
+  "oauth-token": 60,
+  "oauth-authorize": 30,
 } as const;
 export type RateLimitScope = keyof typeof RATE_LIMITS;
 

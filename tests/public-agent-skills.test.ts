@@ -7,8 +7,8 @@ const skillsRoot = resolve("apps/web/public/skills");
 describe("portable PrigenFi agent skills", () => {
   it("hosts distinct, valid instruction-only SKILL.md files without executable tools", async () => {
     expect(manifest.executionAllowed).toBe(false);
-    expect(manifest.skills).toHaveLength(3);
-    expect(new Set(manifest.skills.map((skill) => skill.name)).size).toBe(3);
+    expect(manifest.skills).toHaveLength(5);
+    expect(new Set(manifest.skills.map((skill) => skill.name)).size).toBe(5);
     for (const item of manifest.skills) {
       expect(item.name).toMatch(/^[a-z][a-z0-9-]+$/);
       expect(item.path).toBe(`/skills/${item.name}/SKILL.md`);

@@ -20,7 +20,8 @@
     "./confidential-vault-pinned": "./src/confidential-vault-pinned.ts",
     "./confidential-vault-status": "./src/confidential-vault-status.ts",
     "./proposal-evidence": "./src/proposal-evidence.ts",
-    "./strategy-proposals": "./src/strategy-proposals.ts"
+    "./strategy-proposals": "./src/strategy-proposals.ts",
+    "./vault-batch-status": "./src/vault-batch-status.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -21,6 +21,9 @@ export async function DELETE(
       UPDATE prigenfi_research_agents SET revoked_at=now()
       WHERE id=${id} AND owner_address=${owner.address} AND chain_id=${owner.chainId}
       AND revoked_at IS NULL RETURNING id`;
+    if (rows.length === 1)
+      await agentDb()`UPDATE prigenfi_oauth_grants SET revoked_at=now()
+        WHERE agent_id=${id} AND revoked_at IS NULL`;
     return rows.length === 1
       ? reply({ revoked: true, id, executionAllowed: false })
       : reply({ error: "AGENT_PROFILE_NOT_FOUND" }, 404);

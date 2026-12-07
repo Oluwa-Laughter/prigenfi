@@ -26,6 +26,7 @@ type ConnectionStatus = {
     enabled: boolean;
     endpoint: string | null;
     authentication: string;
+    oauth?: { enabled: boolean; protectedResourceMetadata: string | null };
   };
   executionAllowed: false;
 };
@@ -269,6 +270,16 @@ export function AgentConnectionGuide() {
               Owner-scoped MCP server URL
             </p>
             <Command code={scopedUrl} label="Copy owner-scoped MCP URL" />
+            {status?.walletScopedResearch.oauth?.enabled ? (
+              <p>
+                Hosts that support MCP sign-in (OAuth) need only this URL. The
+                host opens a PrigenFi page where you sign in with your wallet,
+                choose one research profile and approve. That grants research
+                access only, never a signature or spending permission, and
+                revoking the profile or its access keys ends it at once.
+                Otherwise, use a one-time access key:
+              </p>
+            ) : null}
             {host === "codex" ? (
               <>
                 <p>

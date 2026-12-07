@@ -60,7 +60,7 @@ Official standards: [ERC-4361 SIWE](https://eips.ethereum.org/EIPS/eip-4361), [E
 
 ## Authenticated MCP connection to a saved profile
 
-Once an operator explicitly enables the separate remote research service, signed-in owners may issue a one-time-visible access key from their saved profile on `/agents`. The key is stored only as a hash, expires in at most 24h, and enables real server-validated public research over Streamable HTTP. Rotating or revoking it—or revoking its parent profile—takes effect before the next MCP request. This remains research-only, not wallet spending approval, and is not OAuth 2.1. See [REMOTE_AGENT_MCP.md](REMOTE_AGENT_MCP.md).
+Once an operator explicitly enables the separate remote research service, signed-in owners may issue a one-time-visible access key from their saved profile on `/agents`. The key is stored only as a hash, expires in at most 24h, and enables real server-validated public research over Streamable HTTP. Rotating or revoking it—or revoking its parent profile—takes effect before the next MCP request. This key mode is research-only, not wallet spending approval, and is not OAuth. A separate opt-in OAuth 2.1 mode (`PRIGENFI_MCP_OAUTH_ENABLED=true`, migration `0010_mcp_oauth.sql`) lets an MCP host obtain audience-bound tokens after the owner signs in and chooses one profile on `/oauth/authorize`; disabling the profile's access keys or revoking the profile also ends its OAuth grants, and an ERC-1271 owner's grants are revalidated against the account on every request. See [REMOTE_AGENT_MCP.md](REMOTE_AGENT_MCP.md).
 
 ## Hosted research access without cloning
 
