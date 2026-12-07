@@ -12,7 +12,14 @@
   4. Measure the FHE operation cost of `executeJoin` on the real coprocessor; test smart-account owner decryption of budget/spent (ACL delegation).
   5. UI/shared preview that checks whitelisted batchers against the pinned catalog (on-chain the executor only checks that a batcher has code).
   6. Slither: on this machine the scan needs `PRIGENFI_SLITHER_SOLC=$HOME/.solc-select/artifacts/solc-0.8.30/solc-0.8.30`, because the `.venv` solc-select has no 0.8.30.
-- C6 reported on `track/mcp-oauth-skills` (merge next); Build 3 follows.
+- **Build 6 (C6): merged** (hosted MCP OAuth 2.1, opt-in). Next:
+  1. **Owner:** security review of the OAuth server before any public enablement (`PRIGENFI_MCP_OAUTH_ENABLED` stays off by default).
+  2. Owner UI to list and revoke individual OAuth clients and grants (today: disable the profile's keys or revoke the profile).
+  3. End-to-end Client ID Metadata Document test against a public https metadata URL (unit-tested only).
+  4. Decide CORS for the token endpoint (browser-based MCP clients cannot finish the flow today).
+  5. Decide whether `proposal_list` should be owner-wide (today: the calling profile's own proposals only).
+  6. Owner mandates, so `owner_mandate_get` returns data instead of "unavailable".
+- Build 3 follows.
 
 ## Current priority order — December 7, 2026
 

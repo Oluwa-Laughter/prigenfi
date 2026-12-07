@@ -557,3 +557,41 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - `LOCAL_INTEGRATION=1 pnpm test:browser`: **41/41**;
   - `scripts/security-scan.py` (Slither 0.11.6, solc 0.8.30 via `PRIGENFI_SLITHER_SOLC`): pass, 10 targets. The first attempt failed because this machine's `.venv` solc-select has no 0.8.30 (environment, not code).
 - Not proven: compatibility with the Sepolia `DepositVaultBatcherConfidential` (empty-proof import), real ciphertexts, FHE operation limits on Sepolia, router joins, smart-account owner decryption. The executor's "router refused" rationale cites SDK 3.7.1; with 3.9.2 installed the router stays refused by decision until reviewed. No deployment; `executionAllowed:false` everywhere.
+
+## December 7, 2026 — Master C Build 6 (subagent C6) merged: hosted MCP OAuth 2.1, three hosted tools, two skills — **passed (opt-in, not security-reviewed)**
+
+- Branch `track/mcp-oauth-skills` (`d6742bf`, `8a521c0`, `2972a68`, `bce515c`, `17ee109`), merged with `--no-ff` as `94876c7` after a review of the full diff. Built against the MCP authorization spec, revision 2026-07-28 (fetched 2026-12-07).
+- **What it adds:**
+  - OAuth 2.1 for `/api/mcp`, opt-in via `PRIGENFI_MCP_OAUTH_ENABLED=true`, migration **0010** (0009 stays reserved for durable jobs). It includes:
+    - RFC 9728/8414 metadata and the 401 `resource_metadata` challenge;
+    - dynamic registration and Client ID Metadata Documents with SSRF guards;
+    - a consent page that needs the live SIWE/ERC-1271 session and binds exactly one owner-chosen profile;
+    - PKCE S256 only, audience-bound 10-minute `pfa_` access tokens, and single-use rotating refresh tokens with reuse detection;
+    - SHA-256 storage for all codes and tokens, and RFC 7009 revocation.
+  - Grants end on key disable, profile revoke or a failed ERC-1271 re-check. `prf_` keys are unchanged.
+  - Hosted tools 9 → 12: `proposal_list`, `owner_mandate_get` ("unavailable") and `vault_batch_status` (states only; "unavailable" without `SEPOLIA_RPC_URL`).
+  - Skills 3 → 5: `confidential-vault-allocation`, `proposal-writing`.
+- **Review notes (main session):**
+  - The code exchange marks the code used atomically before any other check; a replayed code revokes the grant.
+  - The client and redirect are bound, the PKCE verifier is checked, and grant expiry is capped by the profile and the contract session.
+  - The resource server joins token → grant → live profile on the configured chain, enforces the audience, and re-validates ERC-1271 sessions on every request. Per-grant limit: 30 requests/min.
+- **Documented deviations:**
+  - plain-http localhost is allowed only for tests;
+  - `resource` is required;
+  - single scope; no OIDC discovery;
+  - no CORS on the token endpoint.
+- **Merge:** one conflict in `apps/web/src/app/globals.css`. Both sides appended blocks (vault styles and consent styles) and both were kept; the shared closing brace had to be restored after the first resolution. No dependency changes.
+- **Subagent evidence:** `LOCAL_INTEGRATION=1 pnpm test` 252/252; `test:mcp-oauth` passes; browser 46/46 (14 new consent tests at 7 widths).
+- **Re-run in the main checkout on the merge** (fresh Anvil, fresh databases `prigenfi_c6m_20261207` and `prigenfi_c6m_browser`, `PRIGENFI_MCP_OAUTH_ENABLED=true` as in CI):
+  - `typecheck`, `lint`, `format:check`, `forge fmt --check`: pass.
+  - `test:contracts`: 110/110.
+  - `local:deploy` + migrate (13 tables) + `LOCAL_INTEGRATION=1 pnpm test`: **262/262** in 38 files.
+    - The first two runs failed on timeouts only: `session-permission-local` (120 s), then two MCP child-process tests (20 s). An unrelated Rust build had pushed the load average to 10–17.
+    - The timed-out test passed alone in 11 s, and the full suite passed once the load was below 4. No code was changed.
+  - `pnpm build`; `test:agent-accounts`, `test:profile-mcp`, `test:proposals`, `test:mcp-oauth`: pass.
+  - `LOCAL_INTEGRATION=1 pnpm test:browser`: **55/55**.
+- **Skipped or not proven:**
+  - an end-to-end CIMD test (needs a public https metadata URL);
+  - a browser-based MCP client (no CORS);
+  - any independent security review.
+- OAuth stays off unless the operator enables it.
