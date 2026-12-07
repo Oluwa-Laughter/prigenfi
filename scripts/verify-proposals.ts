@@ -172,6 +172,9 @@ try {
     "confidential_vault_status",
     "agent_strategy_propose",
     "agent_proposal_status",
+    "proposal_list",
+    "owner_mandate_get",
+    "vault_batch_status",
   ])
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => /(?:sign|calldata|execute|deposit)/.test(n)));

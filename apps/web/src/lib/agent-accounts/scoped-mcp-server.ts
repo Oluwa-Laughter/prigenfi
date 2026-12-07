@@ -21,11 +21,21 @@ import {
 } from "@prigenfi/shared/confidential-vault-pinned";
 import {
   APPROVAL_MEANING,
+  PROPOSAL_STATUSES,
   proposalStatusQuerySchema,
   strategyProposalSubmissionSchema,
 } from "@prigenfi/shared/strategy-proposals";
+import {
+  readVaultBatchStatus,
+  vaultBatchStatusInputSchema,
+} from "@prigenfi/shared/vault-batch-status";
 import type { RemoteResearchScope } from "./mcp";
-import { agentProposalStatus, createAgentProposal } from "./proposals";
+import {
+  agentProposalStatus,
+  createAgentProposal,
+  listAgentProposals,
+  PROPOSAL_LIST_MAX,
+} from "./proposals";
 
 const market = z.enum(marketDomains);
 const researchSearch = z
@@ -38,6 +48,17 @@ const vaultStatusInput = z
       .string()
       .regex(/^[a-z0-9_]{2,64}$/)
       .optional(),
+  })
+  .strict();
+
+const proposalListInput = z
+  .object({
+    cursor: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,80}$/)
+      .optional(),
+    limit: z.number().int().min(1).max(PROPOSAL_LIST_MAX).optional(),
+    status: z.enum(PROPOSAL_STATUSES).optional(),
   })
   .strict();
 
@@ -54,7 +75,7 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
     {
       capabilities: { tools: {} },
       instructions:
-        "This PrigenFi server provides public research for one wallet-owned, expiring profile, and lets the agent put typed strategy proposals in that owner's inbox for review. Networks and market categories are enforced in each tool. Never expose secrets, balances or private instructions to public-data providers. Proposals carry no amounts, calldata or signatures; an owner's approval is agreement only, and the owner signs any deposit themselves in their own wallet. No encrypted trade, wallet signature, decryption, order execution or profit guarantee exists here. A valid token is NOT consent to spend funds.",
+        "This PrigenFi server provides public research for one wallet-owned, expiring profile, and lets the agent put typed strategy proposals in that owner's inbox for review, list its own proposals and read public vault batch states. Networks and market categories are enforced in each tool. Never expose secrets, balances or private instructions to public-data providers. Proposals carry no amounts, calldata or signatures; an owner's approval is agreement only, and the owner signs any deposit themselves in their own wallet. No encrypted trade, wallet signature, decryption, order execution or profit guarantee exists here. A valid token is NOT consent to spend funds.",
     },
   );
   const respond = (data: unknown) => ({
@@ -341,6 +362,80 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
         };
       }
     },
+  );
+  server.registerTool(
+    "proposal_list",
+    {
+      description:
+        "List the proposals THIS profile put in its owner's inbox, newest first, with their decision status. Cursor-paginated: pass nextCursor back to read the next page. Never returns amounts, calldata, owner identity or other agents' proposals. Approved means only that the owner agreed.",
+      inputSchema: proposalListInput,
+      annotations,
+    },
+    async (input) => {
+      try {
+        const page = await listAgentProposals(
+          {
+            agentId: scope.agentId,
+            ownerAddress: scope.ownerAddress,
+            chainId: scope.chainId,
+            allowedMarkets: scope.allowedMarkets,
+          },
+          input,
+        );
+        if (page.status === "invalid_cursor")
+          return {
+            ...respond({ error: "INVALID_CURSOR", executionAllowed: false }),
+            isError: true,
+          };
+        return respond({
+          proposals: page.proposals,
+          nextCursor: page.nextCursor,
+          approvalMeaning: APPROVAL_MEANING,
+          executionAllowed: false,
+        });
+      } catch {
+        return {
+          ...respond({
+            error: "PROPOSAL_STORE_UNAVAILABLE",
+            executionAllowed: false,
+          }),
+          isError: true,
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "owner_mandate_get",
+    {
+      description:
+        "Read the owner's standing mandate (limits the owner set for agent proposals). Owner mandates are not implemented yet, so this always reports unavailable. Never infer a mandate, budget or permission from anything else.",
+      inputSchema: z.object({}).strict(),
+      annotations,
+    },
+    () =>
+      respond({
+        status: "unavailable",
+        reason: "OWNER_MANDATES_NOT_IMPLEMENTED",
+        mandate: null,
+        executionAllowed: false,
+      }),
+  );
+  server.registerTool(
+    "vault_batch_status",
+    {
+      description:
+        "Read-only lifecycle state (pending, dispatched, finalized, canceled, or not-yet-opened) of up to ten confidential vault batches the owner referenced as {vaultId, side, batchId}. Each reference is checked against the pinned Sepolia catalog. Uses only the operator's server-side Sepolia RPC; unavailable when unset. Never returns amounts, balances or calldata.",
+      inputSchema: vaultBatchStatusInputSchema,
+      annotations: { ...annotations, openWorldHint: true },
+    },
+    async (input) =>
+      respond(
+        await readVaultBatchStatus(
+          PINNED_CONFIDENTIAL_VAULT_CATALOG,
+          input.batches,
+          process.env.SEPOLIA_RPC_URL,
+        ),
+      ),
   );
   server.registerPrompt(
     "interpret_scoped_research_goal",
