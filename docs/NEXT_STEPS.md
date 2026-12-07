@@ -5,7 +5,14 @@
 - **Build 1 (hygiene): done.** `.env` key line removed; `pnpm env:check --all` fails on key-like variables in any `.env*` file and runs in CI; legacy `/vault` UI removed (`AgentVault` contracts/tests remain, dev-only); `AgentVault` MCP tools need `PRIGENFI_MCP_DEV_TOOLS=1`; owner/sign-in rate limits (migration 0008); CSP and security headers. The durable-jobs migration in Build 3 therefore becomes **0009**.
 - **Owner:** treat the Master B test key as exposed and use a fresh keystore-only wallet for future Sepolia runs.
 - **Build 2 (in-app vault flow): built, not live-verified.** Zama SDK 3.9.2 reviewed upgrade; `/vaults` flow and `/portfolio` positions. **Owner action:** run one real deposit → claim (and optionally a quit or a group join) through `/vaults` on Sepolia with a fresh test wallet, starting from an approved proposal, and confirm the evidence links automatically. Re-run the Sepolia token lifecycle once on 3.9.2 (shield/transfer/unshield).
-- Build 4 (C4) reported on branch `track/fhe-budget-executor` (merge pending review); C6 is running from `673ac7d`; Build 3 follows.
+- **Build 4 (C4): merged** (Anvil + local FHE mocks only). Next, in order:
+  1. **Owner:** independent review of the hook, the v0.3 account, the factory, the deposit executor and the v0.2 base. No Sepolia deployment before it.
+  2. Read Zama's deployed deposit batcher (verified source or bytecode): confirm the empty-proof `FHE.fromExternal` path, the ACL handling in `join` and the returned handle. Then one Sepolia test only with explicit owner authorization and a fresh test wallet.
+  3. Router: keep it refused, or pin the SDK 3.9.x router join ABI in a reviewed change. Note that SDK 3.9 user deposits use `confidentialTransferAndCall`; the executor deliberately calls `batcher.join` from the account.
+  4. Measure the FHE operation cost of `executeJoin` on the real coprocessor; test smart-account owner decryption of budget/spent (ACL delegation).
+  5. UI/shared preview that checks whitelisted batchers against the pinned catalog (on-chain the executor only checks that a batcher has code).
+  6. Slither: on this machine the scan needs `PRIGENFI_SLITHER_SOLC=$HOME/.solc-select/artifacts/solc-0.8.30/solc-0.8.30`, because the `.venv` solc-select has no 0.8.30.
+- C6 reported on `track/mcp-oauth-skills` (merge next); Build 3 follows.
 
 ## Current priority order — December 7, 2026
 

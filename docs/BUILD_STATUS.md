@@ -542,3 +542,18 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - `LOCAL_INTEGRATION=1 pnpm test:browser`: **41/41**.
 - Failures along the way: the decimals stub first missed calls because viem batches reads through Multicall3; the page label "Confidential vaults" pushed the connected wallet button 2 px past the viewport at 1024 px (shortened to "Vaults").
 - **Not run:** any Sepolia transaction with SDK 3.9.2, in the app or the CLI. It needs the owner's wallet signatures (Master C guardrail: no signing). The Zama encrypt worker under the new CSP is therefore still unexercised in a real browser session.
+
+## December 7, 2026 — Master C Build 4 (subagent C4) merged: policy hook, guardian recovery, factory, FHE-budget deposit executor — **passed (Anvil + local FHE mocks only)**
+
+- Branch `track/fhe-budget-executor` (`c95cb70`, `38a8238`, `c917c04`, `195e53a`, `43823d8`), merged with `--no-ff` as `869136a` after a review of the full diff. New: `PrigenAccountPolicyHook`, `PrigenRecoverableAccountPrototype` (v0.3), `PrigenAccountFactory`, `ConfidentialVaultDepositExecutor` in `contracts/src/accounts/`, documented in `docs/AGENT_EXECUTION_BUDGET.md` ("not reviewed; no Sepolia deployment until independent review"). Pinned test-only deps: `@fhevm/solidity` 0.13.4, `@fhevm/forge` 0.14.0, `encrypted-types` 0.0.4, `forge-std` v1.11.0 (commit `8e40513d`); provenance in that doc.
+- Review notes (main session): the executor clamps with `FHE.le`/`FHE.select` against `budget − spent` (saturating), so over budget joins an encrypted zero; budget and spent keep `allowThis` plus account/viewer read only; the amount gets transient grants to the account and the batcher only; agent, batcher, window, epoch revocation and call limit are checked before any FHE work. The hook decodes single and batch executor calls, refuses delegatecall and unknown call types, value, self, EntryPoint and module targets, and the forbidden selector list. Independent review is still required.
+- Merge conflicts: `package.json` (root `@zama-fhe/sdk` 3.9.2 kept beside the new dev deps) and `pnpm-lock.yaml` (regenerated; `@fhevm/*` and `encrypted-types` integrity equal to the branch lock; the `forge-std` integrity, dropped by the regeneration, restored from the branch lock; `pnpm install --frozen-lockfile` passes). `pnpm contracts:build` reproduces the committed generated ABIs (metadata-hash changes only, from the new remappings).
+- Subagent evidence: `test:contracts` 110/110 (38 new), nine deliberately broken variants caught, Slither 10/10 targets, `LOCAL_INTEGRATION=1 pnpm test` 226/226 on its own Anvil.
+- Re-run in the main checkout on the merge (fresh Anvil, fresh database `prigenfi_c4m_20261207`):
+  - `typecheck`, `lint`, `format:check`, `forge fmt --check`: pass;
+  - `test:contracts`: **110/110** in 10 suites;
+  - `local:deploy` + migrate + `LOCAL_INTEGRATION=1 pnpm test`: **243/243** in 36 files;
+  - `pnpm build`; `test:agent-accounts`, `test:profile-mcp`, `test:proposals`: pass;
+  - `LOCAL_INTEGRATION=1 pnpm test:browser`: **41/41**;
+  - `scripts/security-scan.py` (Slither 0.11.6, solc 0.8.30 via `PRIGENFI_SLITHER_SOLC`): pass, 10 targets. The first attempt failed because this machine's `.venv` solc-select has no 0.8.30 (environment, not code).
+- Not proven: compatibility with the Sepolia `DepositVaultBatcherConfidential` (empty-proof import), real ciphertexts, FHE operation limits on Sepolia, router joins, smart-account owner decryption. The executor's "router refused" rationale cites SDK 3.7.1; with 3.9.2 installed the router stays refused by decision until reviewed. No deployment; `executionAllowed:false` everywhere.
