@@ -207,6 +207,154 @@ At the end, give me:
 - what remains before a public testnet preview and before mainnet.
 ```
 
+### Master C — builds 1–3 in this session, build 4 (and later 6) by background subagents (2026-12-07)
+
+Source of truth: `docs/PRODUCT_GAP_MAP.md`.
+
+Before you start:
+
+- Remove any `PRIVATE_KEY` from every `.env` file.
+- Export `SEPOLIA_RPC_URL` and the venue RPCs.
+- Start Docker.
+- Run `claude` from the repository root.
+
+No signing is needed. The only Sepolia steps are read-only. If an in-app check genuinely needs a wallet signature, Claude stops and asks you.
+
+```text
+<Guardrails above>
+Execute "Master C" against docs/PRODUCT_GAP_MAP.md.
+
+Before starting:
+- Read AGENTS.md, CLAUDE.md, docs/PRODUCT_GAP_MAP.md, docs/NEXT_STEPS.md, the newest docs/BUILD_STATUS.md section and `git log --oneline -20`.
+- Skip anything BUILD_STATUS already records as done on current main.
+
+Overall rules:
+- No private keys anywhere. Signing in tests uses unlocked Anvil accounts or Foundry test scalars only. No public deployment, no mainnet, no real-value transactions.
+- executionAllowed stays false everywhere.
+- Unavailable data shows as unavailable. No mock balances, invented APY, TVL or P&L.
+- Plaintext confidential amounts are never stored server-side, logged, or sent to MCP.
+
+Per build (and per merged subagent branch):
+- Run the full checks: pnpm typecheck, lint, format:check, forge fmt --root contracts --check, pnpm test:contracts, LOCAL_INTEGRATION=1 pnpm test on a fresh Anvil after pnpm local:deploy, the three Postgres suites (pnpm test:agent-accounts, pnpm test:profile-mcp, pnpm test:proposals) on a fresh database, and after UI changes pnpm build plus pnpm test:browser at 320, 360, 390, 430, 768, 1024 and 1440 px. No screenshots.
+- Add a dated BUILD_STATUS section with exact commands, counts, skips and failures. Update NEXT_STEPS, the PRODUCT_GAP_MAP statuses and the CLAUDE.md "What is real today" table.
+- Make focused commits, then push to main. Never force-push.
+
+STOP and ask me only if:
+- an action needs a key, a signature, a public deploy or mainnet;
+- a pinned hash or identity changed;
+- a dependency upgrade changes security-relevant behaviour you cannot verify;
+- a check fails twice after a genuine fix;
+- a test would have to be weakened.
+
+Otherwise record the problem and continue.
+
+=== Subagents (launch FIRST, in the background, each in its own git worktree) ===
+Use the Agent tool.
+
+Subagent rules (all subagents):
+- Same guardrails as this session.
+- Commit only on its own local branch and never push.
+- Never edit BUILD_STATUS.md, NEXT_STEPS.md, PRODUCT_GAP_MAP.md or CLAUDE.md. Instead it reports the text it wants added.
+- Use its own Anvil port, database name and web port.
+- Report back with: commits, test counts, skipped items, open risks.
+
+When a subagent reports:
+1. Review its full diff yourself.
+2. Re-run the full checks in the main checkout.
+3. Merge with `git merge --no-ff`.
+4. Add the doc entries.
+5. Push.
+6. If anything fails, send the failure back to it.
+
+SUBAGENT C4 — branch track/fhe-budget-executor — Build 4 (contracts; Anvil and local FHE mocks only)
+1. Account-wide policy hook (ERC-7579 hook module) for PrigenAgileAccountPrototype. It denies, for EVERY executor and every execution path:
+   - the forbidden selector set;
+   - self-targeting and signer management;
+   - delegatecall.
+
+   Write negative tests per path.
+2. Time-delayed guardian recovery:
+   - guardians are ERC-7913 signers;
+   - there is a delay;
+   - the owner can cancel during the delay;
+   - the threshold stays reachable.
+
+   Also add a deterministic CREATE2 factory, with tests.
+3. ConfidentialVaultDepositExecutor:
+   - Lets a session agent call only the deposit `join` of batchers or the router that the owner whitelisted from the catalog.
+   - Spending is bounded by an ENCRYPTED per-period budget (euint64) using FHE comparisons and FHE.select: an over-budget join moves an encrypted zero, it never reverts with a revealing amount.
+   - ACL handled correctly with FHE.allow/allowThis.
+   - Expiry, a call limit, and immediate revocation.
+   - Use the official Zama Solidity library and local mock tooling (zama-ai/forge-fhevm or fhevm-mocks). Pin exact versions and record their provenance.
+   - Load the zama-protocol and zama-solidity skills if available.
+   - If FHE mocks cannot be made to work locally, stop at a documented design plus interface and tests that do not need FHE, and report why. Never fake encrypted behaviour.
+4. Write docs/AGENT_EXECUTION_BUDGET.md: threat model, what is enforced on-chain vs off-chain, and the explicit statement "not reviewed; no Sepolia deployment until independent review".
+5. Add the new contracts to scripts/security-scan.py and run Slither.
+
+SUBAGENT C6 — branch track/mcp-oauth-skills — Build 6. Launch it only AFTER Build 1 is merged and pushed, branching from that commit.
+1. OAuth 2.1 authorization for the hosted owner-scoped MCP endpoint, per the current official MCP authorization specification (fetch it; do not work from memory):
+   - protected-resource metadata;
+   - audience-bound tokens;
+   - PKCE;
+   - token revocation tied to existing agent key revocation and ERC-1271 revalidation.
+
+   Keep the service-token mode behind its existing opt-in flag until OAuth passes tests.
+2. New tools:
+   - `proposal_list` (owner-scoped, paginated);
+   - `owner_mandate_get` (returns "unavailable" until Build 5 exists);
+   - `vault_batch_status` (owner-scoped, from owner-supplied BatchRefs; batch states only, never amounts).
+
+   Update every tool list and count, plus the docs and tests.
+3. Skills under apps/web/public/skills: `prigenfi-confidential-vault-allocation` (read the catalog and risk notes, propose without amounts) and `prigenfi-proposal-writing`. Update index.json.
+4. MCP client tests, including two-owner isolation and that no output contains an amount or calldata.
+
+=== This session: Builds 1 → 2 → 3, in order ===
+
+BUILD 1 — Hygiene
+- pnpm env:check gains --all, which scans every .env* file in the repository root and apps/web and FAILS on any key-like variable. CI runs it.
+- Remove the legacy /vault page and AgentVault UI from product navigation and copy. Keep the contracts and tests, and label them dev-only in the docs.
+- The dev_erc20_* MCP tools register only when PRIGENFI_MCP_DEV_TOOLS=1. Update tool counts and docs.
+- Postgres-backed rate limits on owner API routes (auth, proposals, evidence, agents, watchlist), with tests.
+- Security headers and CSP in the Next.js config, compatible with the Zama SDK workers and WASM and the wallet connectors. Browser tests must pass.
+
+BUILD 2 — In-app confidential vault flow
+1. Upgrade @zama-fhe/sdk and @zama-fhe/react-sdk from 3.7.1 to the newest 3.9.x as ONE reviewed commit:
+   - read the upstream changelog and the diff of the token and vault modules;
+   - re-run the existing Zama tests;
+   - record the review in docs/ZAMA_INTEGRATION.md;
+   - update the crypto inventory if the vendor evidence moved.
+2. On /agents (or a new /vaults route), with the user's own wallet, using the vault hooks:
+   - flow: shield if needed, deposit into a single vault or a group with the privacy trade-off explained, batch tracker over the four states, quit, claim, redeem with the operator-approval prompt count shown up front;
+   - a fresh live vault check immediately before signing;
+   - BatchRefs stored only in the user's browser storage, never on the server;
+   - an approved proposal attaches its tx evidence automatically through the existing evidence API.
+3. /portfolio: pending batches and vault share positions. Values only after owner decryption, client-side; share→asset estimate from the finalized batch exchange rate, labelled as an estimate.
+4. Tests:
+   - unit;
+   - browser at all 7 widths with the wallet mocked ONLY at the transport layer in tests (never shipped);
+   - an Anvil-free check that no request body leaves the browser with an amount.
+
+BUILD 3 — Durable jobs, reconciliation, notifications
+1. Postgres job runner using `FOR UPDATE SKIP LOCKED`, with retries, backoff and dead-letter (migration 0008), and a single `pnpm worker` entrypoint plus a Vercel-cron-compatible HTTP trigger.
+
+   Jobs:
+   - proposal expiry sweep;
+   - batch-state tracking for proposal-linked evidence;
+   - keeper-lag and vault-paused detection from verify-confidential-vaults logic;
+   - research freshness.
+2. Chain reconciliation for proposal-linked transactions: confirmations, a finality depth, and reorg handling with tests on Anvil, using anvil_revert/snapshot.
+3. Notifications: an in-app notification center plus an outbound webhook (HMAC-signed with a per-owner secret generated server-side and shown once). Email only behind a provider env var, otherwise reported unavailable. Events: new proposal, approval expiring, batch finalized, keeper late, vault paused.
+4. /activity: an owner activity feed from proposals, decisions, evidence and reconciled tx states (no amounts). /dashboard becomes the owner home (open proposals, pending batches, vault health, alerts).
+5. Tests for idempotency, concurrency (two workers), retries, two-owner isolation and the browser views.
+
+When everything is merged or recorded, give me:
+- a table of builds 1, 2, 3, C4 and C6: done, partial or blocked, with the reason;
+- the commit hashes;
+- test counts;
+- the owner actions still required (independent review for C4, hosting choices, email provider);
+- a proposed Master D for builds 5 (agent runtime and mandate), 7 (public testnet preview) and 8 (mainnet readiness).
+```
+
 The individual prompts below remain available for re-running one phase on its own.
 
 ---
