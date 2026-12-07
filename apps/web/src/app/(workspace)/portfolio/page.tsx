@@ -23,6 +23,16 @@ const ConfidentialPanel = dynamic(
   },
 );
 
+const VaultPositions = dynamic(
+  () => import("@/components/vaults/vault-positions"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="insight-empty">Loading vault positions…</div>
+    ),
+  },
+);
+
 export default function PortfolioPage() {
   const { address, chainId, isConnected } = useConnection();
   const { data: eth } = useBalance({ address });
@@ -135,6 +145,23 @@ export default function PortfolioPage() {
           <ConfidentialPanel key={address} address={address} />
         </div>
       ) : null}
+      <div className="ws-section-row">
+        <div>
+          <p className="ws-kicker">Zama confidential vaults</p>
+          <h2>Vault positions and pending batches</h2>
+          <p>
+            Built from the batch references saved in this browser. Share
+            balances are decrypted only in your browser, after you sign.
+          </p>
+        </div>
+      </div>
+      {isConnected && address && chainId === 11155111 ? (
+        <VaultPositions key={address} address={address} />
+      ) : (
+        <p className="insight-empty" data-vault-positions="unavailable">
+          Connect a wallet on Sepolia to see vault positions.
+        </p>
+      )}
       <div className="ws-security-note">
         <WalletCards size={18} />
         <p>
