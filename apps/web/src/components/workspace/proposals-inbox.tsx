@@ -564,7 +564,14 @@ export function ProposalsInbox() {
                     }}
                   >
                     <p>
-                      After you sign a deposit step in your own wallet, link its
+                      <a
+                        className="ws-pill-button"
+                        href={`/vaults?proposal=${encodeURIComponent(selected.id)}${selected.proposal.vaultId ? `&vault=${encodeURIComponent(selected.proposal.vaultId)}` : ""}`}
+                      >
+                        Deposit in the app
+                      </a>{" "}
+                      links the join and claim automatically. Or, after you sign
+                      a deposit step in your own wallet elsewhere, link its
                       transaction here. PrigenFi checks it on Sepolia and keeps
                       only the hash, block and contract, never the amount.
                     </p>

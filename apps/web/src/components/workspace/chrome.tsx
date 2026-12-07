@@ -18,6 +18,7 @@ import {
   ChartNoAxesCombined,
   Compass,
   FlaskConical,
+  Landmark,
   LayoutDashboard,
   Menu,
   PanelLeftClose,
@@ -34,6 +35,7 @@ const primaryNav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/markets", label: "Markets", icon: Compass },
   { href: "/agents", label: "My agents", icon: Bot },
+  { href: "/vaults", label: "Vaults", icon: Landmark },
   { href: "/strategies", label: "Strategies", icon: Zap },
   { href: "/privacy", label: "Privacy", icon: LockKeyhole },
 ];
@@ -49,6 +51,7 @@ const labels: Record<string, string> = {
   "/saved": "Saved markets",
   "/agents": "My agents",
   "/agents/connect": "Connect an agent",
+  "/vaults": "Vaults",
   "/strategies": "Strategies",
   "/privacy": "Privacy",
   "/portfolio": "Portfolio",

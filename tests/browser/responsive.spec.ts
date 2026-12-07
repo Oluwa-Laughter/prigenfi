@@ -7,6 +7,7 @@ const pages = [
   "/saved",
   "/agents",
   "/agents/connect",
+  "/vaults",
   "/strategies",
   "/portfolio",
   "/privacy",

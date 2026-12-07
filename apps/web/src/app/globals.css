@@ -4786,3 +4786,104 @@ textarea:focus-visible {
     padding: 14px;
   }
 }
+
+/* Confidential vault flow (/vaults, /portfolio) */
+.vault-flow,
+.vault-positions {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.vault-flow-step,
+.vault-position {
+  border: 1px solid var(--border, rgba(127, 127, 160, 0.25));
+  border-radius: 1rem;
+  padding: clamp(0.9rem, 3vw, 1.4rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vault-flow-step h3,
+.vault-position h4 {
+  margin: 0 0 0.6rem;
+}
+.vault-flow-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+.vault-flow-row label,
+.vault-flow-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.vault-flow-row select,
+.vault-flow-form input {
+  max-width: 100%;
+  min-width: 0;
+}
+.vault-flow-mode {
+  display: grid;
+  gap: 0.6rem;
+  border: 0;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.vault-flow-group {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.25rem;
+}
+.vault-flow-note {
+  font-size: 0.88rem;
+  opacity: 0.8;
+}
+.vault-flow-message[role="alert"] {
+  color: var(--destructive, #c2410c);
+}
+.vault-batches {
+  display: grid;
+  gap: 0.9rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vault-batch {
+  border-top: 1px solid var(--border, rgba(127, 127, 160, 0.25));
+  padding-top: 0.75rem;
+  min-width: 0;
+}
+.vault-batch-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.vault-batch-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+.vault-batch-steps li {
+  border: 1px solid var(--border, rgba(127, 127, 160, 0.35));
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+.vault-batch-steps li[data-done="true"] {
+  opacity: 1;
+  font-weight: 600;
+}
+.vault-position dl {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+}
+.vault-position dd {
+  margin: 0 0 0.5rem;
+}
