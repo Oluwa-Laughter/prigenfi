@@ -25,6 +25,8 @@ jobs:
       PRIGENFI_MCP_HTTP_ENABLED: "true"
       PRIGENFI_MCP_OAUTH_ENABLED: "true"
       PRIGENFI_PUBLIC_MCP_ENABLED: "true"
+      # Ephemeral cron-trigger value for the disposable CI server only.
+      PRIGENFI_JOBS_SECRET: "ci_jobs_trigger_value_for_local_tests_only_0001"
     services:
       postgres:
         image: postgres:16-alpine
@@ -96,7 +98,7 @@ jobs:
         run: pnpm test
       - name: Production frontend build
         run: pnpm build
-      - name: Live signed-wallet agent ownership and database isolation
+      - name: Live signed-wallet agent ownership, database isolation and durable jobs
         run: |
           set -euo pipefail
           node apps/web/node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 3000 > /tmp/prigenfi-agent-auth-http.log 2>&1 &
@@ -110,6 +112,7 @@ jobs:
           pnpm test:profile-mcp
           pnpm test:proposals
           pnpm test:mcp-oauth
+          pnpm test:jobs
       - name: Browser installation
         # Ubuntu-hosted runners normally have chromium shared libraries already.
         # Avoid apt-get --with-deps DNS failures caused by runner package mirrors.
