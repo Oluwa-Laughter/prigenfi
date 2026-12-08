@@ -21,7 +21,8 @@
     "./confidential-vault-status": "./src/confidential-vault-status.ts",
     "./proposal-evidence": "./src/proposal-evidence.ts",
     "./strategy-proposals": "./src/strategy-proposals.ts",
-    "./vault-batch-status": "./src/vault-batch-status.ts"
+    "./vault-batch-status": "./src/vault-batch-status.ts",
+    "./tx-reconciliation": "./src/tx-reconciliation.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

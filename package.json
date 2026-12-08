@@ -35,7 +35,9 @@
     "test:agent-accounts": "tsx scripts/verify-agent-accounts.ts",
     "test:profile-mcp": "tsx scripts/verify-profile-mcp.ts",
     "test:proposals": "tsx scripts/verify-proposals.ts",
-    "test:mcp-oauth": "tsx scripts/verify-mcp-oauth.ts"
+    "test:mcp-oauth": "tsx scripts/verify-mcp-oauth.ts",
+    "test:jobs": "tsx scripts/verify-jobs.ts",
+    "worker": "tsx scripts/worker.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

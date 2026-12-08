@@ -18,6 +18,9 @@ export const RATE_LIMITS = {
   "oauth-register": 10,
   "oauth-token": 60,
   "oauth-authorize": 30,
+  "notifications-read": 240,
+  "notifications-write": 60,
+  "activity-read": 240,
 } as const;
 export type RateLimitScope = keyof typeof RATE_LIMITS;
 

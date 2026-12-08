@@ -190,6 +190,26 @@ async function expireDue(tx: Sql, owner: ProposalOwner) {
       (proposal_id,actor,action,from_status,to_status)
     SELECT id,'system','expired',from_status,'expired' FROM changed`;
 }
+/**
+ * Worker sweep: expire every due pending/approved proposal, owner by owner,
+ * under the same owner lock and with the same system audit rows as the
+ * request-time expiry. Returns how many owners were swept.
+ */
+export async function expireAllDue(sql: Sql = agentDb(), limit = 200) {
+  const owners = await sql<
+    { owner_address: string; account_chain_id: number }[]
+  >`
+    SELECT DISTINCT owner_address,account_chain_id FROM prigenfi_strategy_proposals
+    WHERE status IN ('pending','approved') AND expires_at<=now() LIMIT ${limit}`;
+  for (const row of owners) {
+    const owner = { address: row.owner_address, chainId: row.account_chain_id };
+    await sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
+      await expireDue(tx, owner);
+    });
+  }
+  return owners.length;
+}
 const ownerLock = (owner: ProposalOwner) =>
   `${owner.address}:${owner.chainId}:proposals`;
 

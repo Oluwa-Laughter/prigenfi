@@ -363,6 +363,53 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
     migration: "None required: a collision check, not a secret.",
   },
   {
+    id: "owner-webhook-hmac",
+    layer: "integrity",
+    primitive: "HMAC-SHA256 over timestamp and raw body, 256-bit secret",
+    use: "Signs owner notification webhooks so receivers can verify origin and freshness",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/lib/jobs/policy.ts",
+      contains: 'createHmac("sha256", secret)',
+    },
+    migration:
+      "None required; owners rotate the secret by replacing the webhook URL.",
+  },
+  {
+    id: "owner-webhook-secret-at-rest",
+    layer: "auth",
+    primitive: "AES-256-GCM with the 256-bit operator key, owner+chain as AAD",
+    use: "Stores owner webhook HMAC secrets encrypted; shown to the owner once",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/lib/jobs/webhook-secret.ts",
+      contains: "aes-256-gcm",
+    },
+    migration:
+      "None required; rotating PRIGENFI_AUTH_PROOF_KEY makes stored webhook secrets unreadable, so owners must re-register webhooks.",
+  },
+  {
+    id: "jobs-trigger-secret-compare",
+    layer: "auth",
+    primitive: "SHA-256 digests compared in constant time",
+    use: "Authenticates the cron trigger for the durable job runner (PRIGENFI_JOBS_SECRET or CRON_SECRET)",
+    owner: "prigenfi",
+    status: "quantum-resistant-symmetric",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "apps/web/src/app/api/jobs/run/route.ts",
+      contains: "timingSafeEqual(a, b)",
+    },
+    migration: "None required; the trigger secret is an operator setting.",
+  },
+  {
     id: "rate-limit-subject-hash",
     layer: "integrity",
     primitive: "SHA-256 of scope + owner address or client IP",

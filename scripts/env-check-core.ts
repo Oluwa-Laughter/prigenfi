@@ -122,6 +122,17 @@ export function assessOperatorEnvironment(
         ? "Missing: smart-wallet (ERC-1271) sign-in will fail closed. Generate 32 random bytes in a secret manager."
         : "Must be exactly 64 hex characters (32 bytes).",
     );
+    const jobs = env.PRIGENFI_JOBS_SECRET || env.CRON_SECRET;
+    add(
+      "accounts",
+      "PRIGENFI_JOBS_SECRET",
+      !jobs ? "warning" : jobs.length >= 32 ? "ok" : "invalid",
+      !jobs
+        ? "Missing: the cron trigger /api/jobs/run is unavailable; run `pnpm worker` instead, or set PRIGENFI_JOBS_SECRET (or CRON_SECRET) to 32+ random characters."
+        : jobs.length >= 32
+          ? "Cron trigger secret present (value not shown)."
+          : "Too short: use at least 32 random characters.",
+    );
     if (env.PRIGENFI_AUTH_CHAIN_ID === "31337" && cookieSecure)
       add(
         "accounts",

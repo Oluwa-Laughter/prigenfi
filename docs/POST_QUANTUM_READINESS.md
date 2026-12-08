@@ -16,24 +16,26 @@ PrigenFi cannot switch Ethereum or Zama to post-quantum cryptography on its own.
 
 ## Inventory (summary)
 
-| Area                                       | Primitive                       | Status                               | Owner           | Action                                                  |
-| ------------------------------------------ | ------------------------------- | ------------------------------------ | --------------- | ------------------------------------------------------- |
-| EOA wallet sign-in                         | secp256k1 ECDSA                 | vulnerable                           | wallet/Ethereum | Prefer smart-account sign-in                            |
-| Smart-account sign-in                      | ERC-1271 → account's signers    | crypto-agile                         | wallet          | Agile account + ERC-7739 nested signatures              |
-| Session tokens, MCP keys, challenge nonces | 256/128-bit CSPRNG + SHA-256    | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
-| MCP OAuth codes and tokens, PKCE S256      | 256-bit CSPRNG + SHA-256        | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
-| Authority proofs                           | AES-256-GCM                     | resistant (symmetric)                | PrigenFi        | Rotate key per environment                              |
-| v0.1 account owner                         | single ECDSA                    | vulnerable                           | PrigenFi        | Superseded by v0.2 agile account                        |
-| v0.2 account owner                         | ERC-7913 threshold signers      | crypto-agile                         | PrigenFi        | Add a reviewed PQ verifier, then `rotateSigner`         |
-| Agent session caller                       | agent EOA tx signature          | vulnerable                           | Ethereum        | Short, narrow sessions; agent smart accounts later      |
-| All transactions                           | secp256k1 ECDSA                 | vulnerable                           | Ethereum        | Follow Ethereum's PQ roadmap                            |
-| Confidential balances/amounts              | TFHE (lattice)                  | resistant (vendor: NIST level 1)     | Zama            | Record parameter set; harvest-now-decrypt-later applies |
-| User decryption delivery                   | ML-KEM-512 (FIPS 203)           | resistant (level 1)                  | Zama            | Prefer ML-KEM-768 if offered                            |
-| Encrypted input proofs                     | ZK proof of plaintext knowledge | vendor-undocumented                  | Zama            | Ask Zama before mainnet                                 |
-| KMS/coprocessor attestations               | ECDSA EIP-712 (65-byte)         | vulnerable (forgery, not decryption) | Zama            | Track Zama signer roadmap                               |
-| Snapshots, code identity                   | SHA-256, keccak256              | resistant                            | PrigenFi        | —                                                       |
-| Proposal idempotency hash                  | SHA-256 (canonical JSON)        | resistant                            | PrigenFi        | —                                                       |
-| TLS                                        | X25519 or hybrid X25519MLKEM768 | host-dependent                       | host            | Choose hosts that negotiate hybrid ML-KEM               |
+| Area                                       | Primitive                        | Status                               | Owner           | Action                                                  |
+| ------------------------------------------ | -------------------------------- | ------------------------------------ | --------------- | ------------------------------------------------------- |
+| EOA wallet sign-in                         | secp256k1 ECDSA                  | vulnerable                           | wallet/Ethereum | Prefer smart-account sign-in                            |
+| Smart-account sign-in                      | ERC-1271 → account's signers     | crypto-agile                         | wallet          | Agile account + ERC-7739 nested signatures              |
+| Session tokens, MCP keys, challenge nonces | 256/128-bit CSPRNG + SHA-256     | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
+| MCP OAuth codes and tokens, PKCE S256      | 256-bit CSPRNG + SHA-256         | resistant (symmetric)                | PrigenFi        | Keep ≥256-bit                                           |
+| Authority proofs                           | AES-256-GCM                      | resistant (symmetric)                | PrigenFi        | Rotate key per environment                              |
+| Owner webhook signatures and secrets       | HMAC-SHA256; AES-256-GCM at rest | resistant (symmetric)                | PrigenFi        | None; owners rotate by replacing the URL                |
+| Cron job trigger                           | SHA-256 + constant-time compare  | resistant (symmetric)                | PrigenFi        | None                                                    |
+| v0.1 account owner                         | single ECDSA                     | vulnerable                           | PrigenFi        | Superseded by v0.2 agile account                        |
+| v0.2 account owner                         | ERC-7913 threshold signers       | crypto-agile                         | PrigenFi        | Add a reviewed PQ verifier, then `rotateSigner`         |
+| Agent session caller                       | agent EOA tx signature           | vulnerable                           | Ethereum        | Short, narrow sessions; agent smart accounts later      |
+| All transactions                           | secp256k1 ECDSA                  | vulnerable                           | Ethereum        | Follow Ethereum's PQ roadmap                            |
+| Confidential balances/amounts              | TFHE (lattice)                   | resistant (vendor: NIST level 1)     | Zama            | Record parameter set; harvest-now-decrypt-later applies |
+| User decryption delivery                   | ML-KEM-512 (FIPS 203)            | resistant (level 1)                  | Zama            | Prefer ML-KEM-768 if offered                            |
+| Encrypted input proofs                     | ZK proof of plaintext knowledge  | vendor-undocumented                  | Zama            | Ask Zama before mainnet                                 |
+| KMS/coprocessor attestations               | ECDSA EIP-712 (65-byte)          | vulnerable (forgery, not decryption) | Zama            | Track Zama signer roadmap                               |
+| Snapshots, code identity                   | SHA-256, keccak256               | resistant                            | PrigenFi        | —                                                       |
+| Proposal idempotency hash                  | SHA-256 (canonical JSON)         | resistant                            | PrigenFi        | —                                                       |
+| TLS                                        | X25519 or hybrid X25519MLKEM768  | host-dependent                       | host            | Choose hosts that negotiate hybrid ML-KEM               |
 
 Evidence from installed dependencies (checked by the test): `@fhevm/sdk` 0.13.9 (pulled by Zama SDK 3.9.2 since 2026-12-07; 0.13.2 before) exposes `PublicEncKeyMlKem512` in `kms_lib`, and `recoverSigners()` recovers 65-byte EIP-712 signatures with `recoverTypedDataAddress`.
 
