@@ -595,3 +595,53 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - a browser-based MCP client (no CORS);
   - any independent security review.
 - OAuth stays off unless the operator enables it.
+
+## December 8, 2026 — Master C Build 3: durable jobs, chain reconciliation, notifications, `/activity`, `/dashboard` owner home — **passed (local; not hosted; no live Sepolia run)**
+
+- **Migration `0009_durable_jobs_notifications.sql`** creates `prigenfi_jobs`, `prigenfi_evidence_reconciliation`, `prigenfi_vault_health`, `prigenfi_proposal_research_freshness`, `prigenfi_notifications` and `prigenfi_owner_webhooks`. JSON payloads refuse amount, calldata and secret keys. `db:agents:migrate` now verifies 19 tables and is re-runnable (applied twice).
+- **Runner** (`apps/web/src/lib/jobs/`):
+  - `FOR UPDATE SKIP LOCKED` claims under a 120 s lease, with lease-conditional completion;
+  - exponential backoff with jitter, dead-letter after `max_attempts`, idempotent time-bucket keys;
+  - `pnpm worker` (`--once`), and a cron-compatible `GET`/`POST /api/jobs/run` (Bearer `PRIGENFI_JOBS_SECRET` or `CRON_SECRET`, constant-time compare; 503 when unset).
+- **Jobs:**
+  - `proposal-sweep`: global expiry with audit rows, plus new/expiring notifications.
+  - `evidence-reconcile`: canonical block, confirmations, `finalized` tag or 64-block depth, reorgs, joined-batch state, batch-finalized and keeper-late (6 h) notifications.
+  - `vault-health`: pause transitions, with notifications.
+  - `research-freshness`: flags research older than 24 h.
+  - `webhook-delivery`: HMAC-SHA256 signed, SSRF-guarded, up to 6 attempts.
+- **Owner routes:** `/api/notifications` (list, mark read), `/api/notifications/webhook` (secret shown once, AES-256-GCM at rest, owner+chain AAD), `/api/activity` (feed and home counts). All are session-scoped, rate-limited (three new scopes) and same-origin for writes.
+- **UI:** `/activity` (notification center, activity feed with chain status, webhook settings, email "unavailable") and the `/dashboard` "Needs your attention" home. `env:check` reports the trigger-secret status.
+- **Shared layout fix:** the workspace top bar overflowed by 2–3 px at 1024 px whenever a wallet was connected. The new signed-in /dashboard test caught it; the breadcrumb side now truncates.
+- **Crypto inventory:** `owner-webhook-hmac`, `owner-webhook-secret-at-rest`, `jobs-trigger-secret-compare`; matching rows in `POST_QUANTUM_READINESS.md`.
+- **Tests:**
+  - `tests/jobs-policy.test.ts`: 13.
+  - `tests/tx-reconciliation-local.test.ts`: a real reorg on a private Anvil with `anvil_snapshot`/`anvil_revert` and a re-broadcast of the same signed transaction, unlocked account only.
+  - `pnpm test:jobs`:
+    - idempotent enqueue and buckets;
+    - three concurrent workers over 40 jobs, each claimed exactly once;
+    - backoff ~30 s then ~60 s, and dead-letter at attempt 3;
+    - lease expiry, reclaim and lost-lease refusal;
+    - sweep, freshness, reconciliation (missing, confirmed, reorg, final, batch finalized, keeper late), vault pause;
+    - two-owner isolation over real SIWE sessions;
+    - webhook delivery verified with the shown-once secret, idempotent redelivery, 6 failed attempts then `failed`;
+    - cron trigger 401/200; no amounts stored.
+  - `tests/browser/activity.spec.ts`: 14 (signed out and signed in at 7 widths).
+  - CI runs `test:jobs` with an ephemeral trigger value.
+- **Checks** (fresh Anvil, fresh databases):
+  - `typecheck`, `lint`, `format:check`, `forge fmt --check`: pass.
+  - `test:contracts`: 110/110.
+  - `local:deploy` + migrate (twice) + `pnpm worker --once` (4 periodic jobs succeeded) + `LOCAL_INTEGRATION=1 pnpm test`: **276/276** in 40 files.
+  - `pnpm build`.
+  - `test:agent-accounts`, `test:profile-mcp`, `test:proposals`, `test:mcp-oauth`, `test:jobs`: pass, both on one shared database in sequence (as CI runs them) and `test:jobs` alone on a fresh database.
+  - `LOCAL_INTEGRATION=1 pnpm test:browser`: **69/69**.
+- **Failures along the way:**
+  - viem's 4 s block-number cache hid freshly mined blocks in the reorg test (`cacheTime: 0` on the test client).
+  - The first `test:jobs` assertions used handler-wide counts and failed when the earlier suites shared the database. They are now scoped to the suite's own owners and rows, with the same checks.
+  - The 1024 px top-bar overflow above.
+- **Not run or not built:**
+  - any live Sepolia reconciliation, batch read or vault check (no server Sepolia RPC in these runs);
+  - a hosted schedule (owner choice);
+  - delivery to a public webhook endpoint;
+  - email (no provider; owners have no stored email);
+  - a full event indexer.
+- `executionAllowed:false` everywhere.

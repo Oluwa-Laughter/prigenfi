@@ -36,19 +36,20 @@ The root repository never auto-loads a dotenv file. Every variable is described 
 
 ### Variable reference
 
-| Variable                                                     | Needed for                                        | Value                                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------- | -------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SEPOLIA_RPC_URL`                                | Browser Sepolia reads                             | Public HTTPS RPC (default: publicnode)                                     |
-| `NEXT_PUBLIC_LOCAL_RPC_URL`                                  | Browser Anvil reads                               | `http://127.0.0.1:8545`                                                    |
-| `PRIGENFI_DATABASE_URL`                                      | Sign-in, research profiles, watchlist, hosted MCP | Postgres URL; `?sslmode=require` when hosted                               |
-| `PRIGENFI_APP_ORIGIN`                                        | SIWE domain/origin binding                        | Exact origin, no path: `http://localhost:3000` locally, `https://…` hosted |
-| `PRIGENFI_AUTH_CHAIN_ID`                                     | SIWE chain                                        | `31337` (local) or `11155111` (Sepolia)                                    |
-| `PRIGENFI_AUTH_RPC_URL`                                      | Signature/ERC-1271 verification                   | RPC for that chain                                                         |
-| `PRIGENFI_AUTH_PROOF_KEY`                                    | Smart-wallet (ERC-1271) sessions                  | `openssl rand -hex 32` (64 hex chars), per environment                     |
-| `PRIGENFI_MCP_HTTP_ENABLED`, `PRIGENFI_PUBLIC_MCP_ENABLED`   | Hosted research MCP                               | Leave unset (off) unless deliberately reviewed                             |
-| `PRIGENFI_VENUE_PRIMARY_RPC`, `PRIGENFI_VENUE_SECONDARY_RPC` | `pnpm verify:swap:quorum`                         | Two HTTPS RPCs from **different** operators                                |
-| `PRIGENFI_ASSESS_SEPOLIA_RPC`                                | `pnpm assess:account --chain 11155111`            | HTTPS Sepolia RPC                                                          |
-| `SEPOLIA_RPC_URL`                                            | `pnpm verify:zama`, `pnpm verify:swap`            | HTTPS Sepolia RPC                                                          |
+| Variable                                                     | Needed for                                        | Value                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SEPOLIA_RPC_URL`                                | Browser Sepolia reads                             | Public HTTPS RPC (default: publicnode)                                                                                                                             |
+| `NEXT_PUBLIC_LOCAL_RPC_URL`                                  | Browser Anvil reads                               | `http://127.0.0.1:8545`                                                                                                                                            |
+| `PRIGENFI_DATABASE_URL`                                      | Sign-in, research profiles, watchlist, hosted MCP | Postgres URL; `?sslmode=require` when hosted                                                                                                                       |
+| `PRIGENFI_APP_ORIGIN`                                        | SIWE domain/origin binding                        | Exact origin, no path: `http://localhost:3000` locally, `https://…` hosted                                                                                         |
+| `PRIGENFI_AUTH_CHAIN_ID`                                     | SIWE chain                                        | `31337` (local) or `11155111` (Sepolia)                                                                                                                            |
+| `PRIGENFI_AUTH_RPC_URL`                                      | Signature/ERC-1271 verification                   | RPC for that chain                                                                                                                                                 |
+| `PRIGENFI_AUTH_PROOF_KEY`                                    | Smart-wallet (ERC-1271) sessions                  | `openssl rand -hex 32` (64 hex chars), per environment                                                                                                             |
+| `PRIGENFI_MCP_HTTP_ENABLED`, `PRIGENFI_PUBLIC_MCP_ENABLED`   | Hosted research MCP                               | Leave unset (off) unless deliberately reviewed                                                                                                                     |
+| `PRIGENFI_VENUE_PRIMARY_RPC`, `PRIGENFI_VENUE_SECONDARY_RPC` | `pnpm verify:swap:quorum`                         | Two HTTPS RPCs from **different** operators                                                                                                                        |
+| `PRIGENFI_ASSESS_SEPOLIA_RPC`                                | `pnpm assess:account --chain 11155111`            | HTTPS Sepolia RPC                                                                                                                                                  |
+| `SEPOLIA_RPC_URL`                                            | `pnpm verify:zama`, `pnpm verify:swap`            | HTTPS Sepolia RPC                                                                                                                                                  |
+| `PRIGENFI_JOBS_SECRET` (or `CRON_SECRET`)                    | Cron trigger `/api/jobs/run`                      | 32+ random characters, e.g. `openssl rand -base64 48` (not 64 hex: `env:check` treats bare 64-hex values as possible keys). Unset: trigger off; use `pnpm worker`. |
 
 ## 3. Local setup, step by step
 
@@ -128,6 +129,8 @@ The Next.js app in `apps/web` can be hosted on any Node host. For Vercel, the co
 - Server-only `PRIGENFI_*` values set in the host's environment settings; `PRIGENFI_APP_ORIGIN` equal to the exact deployed origin; `PRIGENFI_AUTH_CHAIN_ID=11155111`.
 - Hosted MCP flags left unset unless you have reviewed `docs/REMOTE_AGENT_MCP.md`.
 - After deploying, run `pnpm env:check` against the same values and the browser suite against the preview URL.
+
+- Durable jobs: run `pnpm worker` on a long-running host, **or** call `GET /api/jobs/run` every minute from a scheduler with `Authorization: Bearer $PRIGENFI_JOBS_SECRET` (Vercel cron sends `CRON_SECRET` this way). Set `SEPOLIA_RPC_URL` (https) on the server, or reconciliation and vault health report "unavailable". See `docs/DURABLE_JOBS.md`.
 
 No mainnet configuration exists or should be added.
 

@@ -19,7 +19,12 @@
   4. Decide CORS for the token endpoint (browser-based MCP clients cannot finish the flow today).
   5. Decide whether `proposal_list` should be owner-wide (today: the calling profile's own proposals only).
   6. Owner mandates, so `owner_mandate_get` returns data instead of "unavailable".
-- Build 3 follows.
+- **Build 3 (durable jobs, reconciliation, notifications, `/activity`, `/dashboard` owner home): built, not hosted.** See `docs/DURABLE_JOBS.md`. Next:
+  1. **Owner:** choose where jobs run, either a long-running `pnpm worker` or a scheduler calling `/api/jobs/run` every minute with `PRIGENFI_JOBS_SECRET`/`CRON_SECRET`. Set a server-side https `SEPOLIA_RPC_URL`.
+  2. **Owner:** choose an email provider (and whether to collect owner email at all) before email notifications are built; today they show "unavailable".
+  3. One live Sepolia run: link a real join as evidence and watch `evidence-reconcile` take it to final and the batch to finalized. Confirm the Sepolia `finalized` tag path.
+  4. Dead-letter monitoring and an operator view of `jobHealth()`; alert on a growing queue.
+  5. A full event indexer (`Joined`/`Claimed`/`Quit`/`BatchFinalized`) only if owner-linked evidence proves insufficient.
 
 ## Current priority order — December 7, 2026
 
