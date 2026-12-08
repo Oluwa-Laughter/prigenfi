@@ -11,6 +11,7 @@ import {
 import { MarketFeedView } from "@/components/workspace/market-feed";
 import { AgentPerformanceCharts } from "@/components/workspace/performance";
 import { WorkspaceOverview } from "@/components/workspace/overview-state";
+import { OwnerHome } from "@/components/workspace/owner-home";
 
 export const metadata = { title: "Overview" };
 export default function Overview() {
@@ -59,6 +60,7 @@ export default function Overview() {
           <span className="orbit-node orbit-four">ETH</span>
         </div>
       </section>
+      <OwnerHome />
       <WorkspaceOverview />
       <div className="ws-section-row">
         <div>

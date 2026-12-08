@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { ArrowUpRight, ShieldAlert } from "lucide-react";
+import {
+  ActivityFeed,
+  NotificationCenter,
+  WebhookSettings,
+} from "@/components/workspace/activity-feed";
 
 export const metadata = { title: "Activity" };
 
 /**
- * Owner activity. The owner feed (proposals, decisions, linked transactions
- * and reconciled states) is built from the proposal audit trail; until it
- * exists this page says so instead of showing anything invented.
+ * Owner activity: the notification center, webhook settings and the audit
+ * trail of proposal decisions and linked transactions, each with its
+ * reconciled chain state. Owner-only; no amounts, trades or performance.
  */
 export default function ActivityPage() {
   return (
@@ -17,19 +22,22 @@ export default function ActivityPage() {
           <h1>Every permission leaves a trail.</h1>
           <p className="ws-page-subtitle">
             Agent proposals, your decisions and the transactions you link to
-            them are recorded in an append-only history.
+            them, with confirmations, finality and reorgs checked on chain.
           </p>
         </div>
         <Link href="/agents" className="ws-pill-button">
           Open proposals <ArrowUpRight size={16} />
         </Link>
       </div>
-      <div className="ws-security-note" data-activity-feed="unavailable">
+      <NotificationCenter />
+      <ActivityFeed />
+      <WebhookSettings />
+      <div className="ws-security-note">
         <ShieldAlert size={18} aria-hidden="true" />
         <p>
-          The combined activity feed is not available yet. Each proposal&apos;s
-          history and linked transactions are shown in the proposal inbox on My
-          agents. No trade history or performance is shown, because none exists.
+          This history holds identifiers and states only. Amounts stay encrypted
+          on chain and in your browser; no trade history or performance is
+          shown, because none exists.
         </p>
       </div>
     </div>
