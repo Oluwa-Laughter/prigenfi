@@ -69,3 +69,7 @@ Keep the lockfile pin at 5.6.1. Across the 40-file account closure, 5.6.0→5.6.
 ## December 5, 2026: pin the account prototypes to EntryPoint v0.8.0
 
 OpenZeppelin 5.6.1 accounts default to EntryPoint v0.9, but only v0.8.0 has an official release artifact that PrigenFi can reproduce from source to the canonical CREATE2 address (`docs/evidence/entrypoint-v0.8.0.json`). Both Anvil-only prototypes override `entryPoint()` to `ERC4337Utils.ENTRYPOINT_V08`, and account tests use the real EntryPoint instead of impersonation. Revisit when a verifiable v0.9 artifact and salt are available. This changes no deployed contract; none exists.
+
+## December 23, 2026: PrigenFi is open source under MIT
+
+The owner chose open source. MIT was selected because every PrigenFi contract already declares it and the owner is the sole author. The licence covers PrigenFi's code only: not its name or logo, not third-party software (`THIRD_PARTY_NOTICES.md`), and not Zama's patents, which need a separate commercial licence from Zama.

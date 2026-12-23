@@ -137,4 +137,4 @@ Smart-account contracts are unaudited and testnet-only. Please report vulnerabil
 
 ## Licences
 
-PrigenFi's own code has not been released under an open-source licence. Third-party software keeps its own licences: see [third-party notices](THIRD_PARTY_NOTICES.md). Zama's libraries are free for development and research; commercial use needs a patent licence from Zama.
+PrigenFi is open source under the [MIT licence](LICENSE). The licence covers the code, not the PrigenFi name or logo. Third-party software keeps its own licences: see [third-party notices](THIRD_PARTY_NOTICES.md). Zama's libraries are free for development and research; commercial use needs a patent licence from Zama.
