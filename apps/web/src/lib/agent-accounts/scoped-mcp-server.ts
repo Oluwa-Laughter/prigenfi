@@ -29,6 +29,13 @@ import {
   readVaultBatchStatus,
   vaultBatchStatusInputSchema,
 } from "@prigenfi/shared/vault-batch-status";
+import {
+  AGENT_SIGNATURE_ALGORITHM,
+  hostedProposalSubmissionSchema,
+  proposalAttestation,
+} from "@prigenfi/shared/agent-provenance";
+import { quantumPrivacyPosture } from "@prigenfi/shared/privacy-posture";
+import { agentAccountsConfig } from "./config";
 import type { RemoteResearchScope } from "./mcp";
 import {
   agentProposalStatus,
@@ -250,8 +257,8 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
     "agent_strategy_propose",
     {
       description:
-        "Put a typed strategy proposal (research-only, or a confidential vault deposit with a coarse small/medium sizing hint) into the profile owner's inbox as PENDING, after PrigenFi policy checks. Never accepts amounts, calldata or signatures. Approval by the owner is agreement only; the owner signs any deposit themselves. Repeat the same idempotencyKey to retry safely.",
-      inputSchema: strategyProposalSubmissionSchema,
+        "Put a typed strategy proposal (research-only, or a confidential vault deposit with a coarse small/medium sizing hint) into the profile owner's inbox as PENDING, after PrigenFi policy checks. Never accepts amounts, calldata, transactions or wallet signatures. If the owner registered a post-quantum identity key for this profile, `provenance` is required: the ML-DSA-65 signature of the text from agent_proposal_attestation_message. Approval by the owner is agreement only; the owner signs any deposit themselves. Repeat the same idempotencyKey to retry safely.",
+      inputSchema: hostedProposalSubmissionSchema,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -289,6 +296,20 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
             executionAllowed: false,
           });
         if (outcome.status === "scope_denied") return denied();
+        if (outcome.status === "provenance_refused")
+          return {
+            ...respond({
+              error: outcome.reason,
+              proposalCreated: false,
+              requiredAlgorithm: AGENT_SIGNATURE_ALGORITHM,
+              nextStep:
+                outcome.reason === "NO_IDENTITY_KEY_REGISTERED"
+                  ? "Submit without provenance, or ask the owner to register this agent's public key on /agents."
+                  : "Call agent_proposal_attestation_message with the same submission, have the agent's own key sign that exact text, and submit again with provenance.",
+              executionAllowed: false,
+            }),
+            isError: true,
+          };
         const error = {
           invalid: "INVALID_PROPOSAL",
           refused: "PROPOSAL_REFUSED_BY_POLICY",
@@ -323,6 +344,44 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
         };
       }
     },
+  );
+  server.registerTool(
+    "agent_proposal_attestation_message",
+    {
+      description:
+        "Return the exact text an agent with a registered ML-DSA-65 identity key attests for one submission. It binds this server, profile, idempotencyKey and the SHA-256 of the normalized proposal. Pure computation: nothing is stored or submitted, no key is involved, and policy checks run only in agent_strategy_propose. Never send a private key to any tool.",
+      inputSchema: strategyProposalSubmissionSchema,
+      annotations,
+    },
+    (input) => {
+      const { message, proposalSha256 } = proposalAttestation(
+        {
+          origin: agentAccountsConfig().origin,
+          profileId: scope.agentId,
+          idempotencyKey: input.idempotencyKey,
+        },
+        input.proposal,
+      );
+      return respond({
+        algorithm: AGENT_SIGNATURE_ALGORITHM,
+        encoding: "UTF-8 text, no trailing newline; pure ML-DSA, empty context",
+        message,
+        proposalSha256,
+        meaning:
+          "Proves which agent wrote the proposal. Never a wallet signature or permission to move funds.",
+        executionAllowed: false,
+      });
+    },
+  );
+  server.registerTool(
+    "quantum_privacy_posture",
+    {
+      description:
+        "Read which parts of PrigenFi use post-quantum cryptography, which are ready to upgrade and which are still exposed, from the reviewed cryptographic inventory. Report it as written; never call PrigenFi quantum-safe while quantumSafe is false.",
+      inputSchema: z.object({}).strict(),
+      annotations,
+    },
+    () => respond(quantumPrivacyPosture()),
   );
   server.registerTool(
     "agent_proposal_status",

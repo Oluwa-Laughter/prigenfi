@@ -12,6 +12,7 @@ import {
 import { publicMarketNetworks } from "@prigenfi/shared/market-research";
 import { marketDomains } from "@prigenfi/shared/confidential-policy";
 import Link from "next/link";
+import { AgentIdentityKey, type IdentityKey } from "./agent-identity-key";
 import { SESSION_CHANGED_EVENT } from "./proposals-inbox";
 
 type Owner = { authenticated: true; address: string; chainId: number };
@@ -24,6 +25,7 @@ type AgentProfile = {
   createdAt: string;
   expiresAt: string;
   revokedAt: string | null;
+  identityKey: IdentityKey | null;
   executionAllowed: false;
   permissionType: "research-profile";
 };
@@ -565,6 +567,14 @@ export function AgentAccounts() {
                           </div>
                         )}
                       </div>
+                    )}
+                    {!inactive && (
+                      <AgentIdentityKey
+                        profileId={profile.id}
+                        identityKey={profile.identityKey}
+                        disabled={disabled}
+                        onChanged={refresh}
+                      />
                     )}
                     {!inactive &&
                       (confirmRevoke === profile.id ? (

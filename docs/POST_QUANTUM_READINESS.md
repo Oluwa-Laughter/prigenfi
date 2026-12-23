@@ -1,6 +1,6 @@
 # Post-quantum readiness
 
-Reviewed 2026-12-05. Machine-readable source of truth: `packages/shared/src/crypto-inventory.ts` (`CRYPTO_INVENTORY`, `summarizePostQuantumReadiness()`), kept aligned with the code by `tests/crypto-inventory.test.ts`.
+Reviewed 2026-12-23. Machine-readable source of truth: `packages/shared/src/crypto-inventory.ts` (`CRYPTO_INVENTORY`, `summarizePostQuantumReadiness()`), kept aligned with the code by `tests/crypto-inventory.test.ts`.
 
 This is a planning record, not a claim that PrigenFi is quantum-safe. **It is not.** Every Ethereum transaction, every EOA sign-in and Zama's on-chain attestations still use secp256k1 ECDSA, which a cryptographically relevant quantum computer (CRQC) would break.
 
@@ -27,6 +27,7 @@ PrigenFi cannot switch Ethereum or Zama to post-quantum cryptography on its own.
 | Cron job trigger                           | SHA-256 + constant-time compare  | resistant (symmetric)                | PrigenFi        | None                                                    |
 | v0.1 account owner                         | single ECDSA                     | vulnerable                           | PrigenFi        | Superseded by v0.2 agile account                        |
 | v0.2 account owner                         | ERC-7913 threshold signers       | crypto-agile                         | PrigenFi        | Add a reviewed PQ verifier, then `rotateSigner`         |
+| Agent proposal signature                   | ML-DSA-65 (FIPS 204)             | resistant (lattice)                  | PrigenFi        | Provenance only; re-review the library at each upgrade  |
 | Agent session caller                       | agent EOA tx signature           | vulnerable                           | Ethereum        | Short, narrow sessions; agent smart accounts later      |
 | All transactions                           | secp256k1 ECDSA                  | vulnerable                           | Ethereum        | Follow Ethereum's PQ roadmap                            |
 | Confidential balances/amounts              | TFHE (lattice)                   | resistant (vendor: NIST level 1)     | Zama            | Record parameter set; harvest-now-decrypt-later applies |
@@ -42,6 +43,20 @@ Evidence from installed dependencies (checked by the test): `@fhevm/sdk` 0.13.9 
 ## Harvest-now-decrypt-later
 
 FHE ciphertexts are stored on-chain forever. If the TFHE parameters were ever broken, historical balances and order amounts would be exposed regardless of later upgrades. TFHE is lattice-based and Zama documents NIST level 1 post-quantum security, which is the lowest NIST category. PrigenFi will record the active parameter set in each release and must never describe confidential history as permanently private.
+
+## Post-quantum agent identity (2026-12-23)
+
+An AI agent's access key is a bearer secret: whoever holds it can act as the agent. An owner can now register the agent's **ML-DSA-65** public key on `/agents`. From then on PrigenFi accepts a proposal from that profile only with a valid signature from the agent's own key.
+
+- **What is signed:** a five-line text that binds the server origin, the profile, the idempotency key and the SHA-256 of the normalized proposal (canonical JSON). A signature cannot be moved to another server, profile, retry key or edited proposal. `agent_proposal_attestation_message` returns the text.
+- **Fail closed:** missing, invalid or unexpected signatures are refused before any other handling, including replays. Replacing a key ends the old one at once. Only the signed-in owner can register, replace or remove a key; an access key cannot.
+- **Verification only:** no PrigenFi code creates, receives or stores a private key. The browser refuses to send one, and so does the server. Agents create keys with OpenSSL 3.5 or later (`prigenfi-quantum-safe-agent` skill).
+- **Audit:** the signed text, signature and key reference are stored in an append-only table (migration 0011), so any proposal can be re-verified later.
+- **What it is not:** never a wallet signature, owner agreement, permission or execution. Owner sign-in and transactions are still ECDSA.
+
+Library: `@noble/post-quantum` **0.7.1**, pinned. It has **no independent third-party audit**. Its documented caveat, that signing is not constant-time, does not apply because PrigenFi only verifies public data. 0.8.1 was a day old at the time of this work and was not adopted. The pinned Node 22 runtime has no native ML-DSA; move to the native implementation when the runtime offers it.
+
+Evidence: all 15 pure ML-DSA-65 cases of NIST's ACVP `ML-DSA-sigVer-FIPS204` set (3 valid, 12 invalid) give the expected result (`tests/agent-provenance.test.ts`); live HTTP tests with real SIWE sessions and MCP clients cover a stolen access key, a thief's own key, tampering, key replacement and two-owner isolation (`pnpm test:proposals`). **Not tested:** a signature made by the OpenSSL command line, which this environment does not have in version 3.5.
 
 ## The crypto-agile account (v0.2 prototype)
 

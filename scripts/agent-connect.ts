@@ -26,6 +26,7 @@ const expected = [
   "confidential_vault_status",
   "agent_strategy_propose",
   "agent_proposal_status",
+  "quantum_privacy_posture",
 ].sort();
 
 function help() {

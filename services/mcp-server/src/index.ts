@@ -1,3 +1,4 @@
+import { quantumPrivacyPosture } from "@prigenfi/shared/privacy-posture";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
@@ -203,6 +204,11 @@ export function createMcpServer(
       },
     },
     (input) => safe(() => evaluateAgentResearchPlan(input)),
+  );
+  read(
+    "quantum_privacy_posture",
+    "Read which parts of PrigenFi use post-quantum cryptography, which are ready to upgrade and which are still exposed, from the reviewed cryptographic inventory. Report it as written; never call PrigenFi quantum-safe while quantumSafe is false.",
+    () => quantumPrivacyPosture(),
   );
   // An agent may PROPOSE a narrowly scoped session; the owner reviews the
   // plain-language preview. Nothing is signed, encoded, installed or granted.

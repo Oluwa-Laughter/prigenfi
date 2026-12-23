@@ -32,6 +32,12 @@
       "title": "Proposal writing",
       "description": "Write sourced proposals the owner reviews and decides",
       "path": "/skills/prigenfi-proposal-writing/SKILL.md"
+    },
+    {
+      "name": "prigenfi-quantum-safe-agent",
+      "title": "Quantum-safe agent identity",
+      "description": "Sign proposals with a post-quantum key and report posture honestly",
+      "path": "/skills/prigenfi-quantum-safe-agent/SKILL.md"
     }
   ]
 }

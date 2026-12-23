@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { confidentialCapabilities } from "@prigenfi/shared/confidential-policy";
+import { QuantumPosture } from "@/components/workspace/quantum-posture";
 import { PrivateRouteCheck } from "@/components/workspace/private-route-check";
 
 export const metadata = { title: "Confidential execution" };
@@ -109,6 +110,7 @@ export default function PrivacyPage() {
           </p>
         </article>
       </div>
+      <QuantumPosture />
       <div className="privacy-checklist">
         <div>
           <ShieldCheck size={23} />

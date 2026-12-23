@@ -22,13 +22,16 @@
     "./proposal-evidence": "./src/proposal-evidence.ts",
     "./strategy-proposals": "./src/strategy-proposals.ts",
     "./vault-batch-status": "./src/vault-batch-status.ts",
+    "./agent-provenance": "./src/agent-provenance.ts",
+    "./privacy-posture": "./src/privacy-posture.ts",
     "./tx-reconciliation": "./src/tx-reconciliation.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "4.6.7",
-    "viem": "2.57.16"
+    "@noble/post-quantum": "0.7.1",
+    "viem": "2.57.16",
+    "zod": "4.6.7"
   }
 }

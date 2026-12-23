@@ -42,15 +42,16 @@ PrigenFi keeps the money side of your agent's work confidential:
 
 ## What you can do today (Sepolia testnet)
 
-| Area                    | What it does                                                                                                                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Confidential vaults** | Deposit confidential test USDC/USDT into Zama confidential vaults (Steakhouse, Wintermute, Gauntlet, RockawayX and others), track each batch, claim and redeem. |
-| **Confidential tokens** | Shield test tokens into confidential tokens, decrypt your own balance, send privately and unshield.                                                             |
-| **Agent proposals**     | Your agent proposes; you approve or reject in your inbox. Every decision is kept in a permanent history.                                                        |
-| **Portfolio**           | Vault positions and pending batches, decrypted only in your browser.                                                                                            |
-| **Activity & alerts**   | An activity feed plus in-app and webhook notifications for new proposals, settled batches, a late keeper or a paused vault.                                     |
-| **Market research**     | Live public market data across Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, with integrity screening and saved markets.                           |
-| **Permission preview**  | See in plain language exactly what an agent permission would allow before anything is granted.                                                                  |
+| Area                            | What it does                                                                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Confidential vaults**         | Deposit confidential test USDC/USDT into Zama confidential vaults (Steakhouse, Wintermute, Gauntlet, RockawayX and others), track each batch, claim and redeem. |
+| **Confidential tokens**         | Shield test tokens into confidential tokens, decrypt your own balance, send privately and unshield.                                                             |
+| **Agent proposals**             | Your agent proposes; you approve or reject in your inbox. Every decision is kept in a permanent history.                                                        |
+| **Portfolio**                   | Vault positions and pending batches, decrypted only in your browser.                                                                                            |
+| **Activity & alerts**           | An activity feed plus in-app and webhook notifications for new proposals, settled batches, a late keeper or a paused vault.                                     |
+| **Market research**             | Live public market data across Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, with integrity screening and saved markets.                           |
+| **Quantum-safe agent identity** | Require your agent to sign every proposal with its own post-quantum key (ML-DSA-65), so a stolen access key is not enough.                                      |
+| **Permission preview**          | See in plain language exactly what an agent permission would allow before anything is granted.                                                                  |
 
 The full flow has run end to end on Sepolia: agent research → proposal → owner approval → encrypted vault deposit → settlement → claim → redeem, signed from the owner's own wallet. The in-app deposit screens are built and browser-tested; their first live Sepolia run is next.
 
@@ -64,13 +65,23 @@ The full flow has run end to end on Sepolia: agent research → proposal → own
 
 PrigenFi's servers never store plaintext amounts or decrypted balances. See [privacy and confidentiality](docs/CONFIDENTIAL_VAULTS.md#how-a-confidential-vault-works) and the [post-quantum readiness review](docs/POST_QUANTUM_READINESS.md).
 
+## Built for the post-quantum era
+
+Encrypted data on a public blockchain stays there forever, so it has to withstand the computers of the future.
+
+- **Your encrypted amounts** use Zama's lattice-based encryption, which Zama documents as post-quantum, and reach your browser through ML-KEM.
+- **Your agent's identity** can use ML-DSA-65, the NIST post-quantum signature standard.
+- **Not yet:** wallet signatures, Ethereum transactions and Zama's on-chain attestations still use classical cryptography, so PrigenFi is not quantum-safe end to end. The app shows exactly what is and is not covered on its privacy page, and your agent can read the same report.
+
+Details: [post-quantum readiness](docs/POST_QUANTUM_READINESS.md).
+
 ## Connect your AI agent
 
 PrigenFi speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP).
 
 - **Hosted, owner-scoped endpoint:** sign in on `/agents`, create an agent profile, and connect with a revocable access key or OAuth 2.1. Your agent can research, read vault status, and send you proposals.
 - **Public research endpoint:** read-only market research with no sign-in, once the operator enables it.
-- **Agent skills:** five installable skills at `/skills/index.json`: market diligence, DeFi risk, confidential readiness, confidential vault allocation, and proposal writing.
+- **Agent skills:** six installable skills at `/skills/index.json`: market diligence, DeFi risk, confidential readiness, confidential vault allocation, proposal writing, and quantum-safe agent identity.
 
 No PrigenFi tool can sign, move funds or decrypt anything. See [agent connection](docs/AGENT_CONNECTION.md) and [hosted MCP](docs/REMOTE_AGENT_MCP.md).
 
@@ -123,3 +134,7 @@ Full checks: `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && p
 ## Security
 
 Smart-account contracts are unaudited and testnet-only. Please report vulnerabilities privately through [GitHub security advisories](https://github.com/Oluwa-Laughter/prigenfi/security/advisories/new) rather than opening a public issue.
+
+## Licences
+
+PrigenFi's own code has not been released under an open-source licence. Third-party software keeps its own licences: see [third-party notices](THIRD_PARTY_NOTICES.md). Zama's libraries are free for development and research; commercial use needs a patent licence from Zama.

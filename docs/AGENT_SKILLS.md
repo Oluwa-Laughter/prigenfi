@@ -36,7 +36,7 @@ References: [Agent Skills open standard](https://agentskills.io/), [Codex skill 
 
 ## Public installable research skill library — November 11, 2026
 
-A user or developer no longer needs to clone the repository to obtain basic PrigenFi skills. Five **instruction-only** Agent Skills-standard packages are published as plain markdown in the deployed site's static assets:
+A user or developer no longer needs to clone the repository to obtain basic PrigenFi skills. Six **instruction-only** Agent Skills-standard packages are published as plain markdown in the deployed site's static assets:
 
 - `/skills/prigenfi-market-diligence/SKILL.md` — onchain market diligence, with scope-first, real-source integrity checks. The deployed copy matches the repository-maintained skill.
 - `/skills/prigenfi-defi-risk/SKILL.md` — onchain spot, lending, staking, liquidity and token contract risks, including unknowns and provenance.

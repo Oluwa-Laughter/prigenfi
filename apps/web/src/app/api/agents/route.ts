@@ -20,6 +20,8 @@ type AgentRow = {
   created_at: Date;
   expires_at: Date;
   revoked_at: Date | null;
+  key_fingerprint?: string | null;
+  key_created_at?: Date | null;
 };
 function publicRecord(row: AgentRow) {
   return {
@@ -31,6 +33,14 @@ function publicRecord(row: AgentRow) {
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at.toISOString(),
     revokedAt: row.revoked_at?.toISOString() ?? null,
+    identityKey:
+      row.key_fingerprint && row.key_created_at
+        ? {
+            algorithm: "ML-DSA-65" as const,
+            fingerprint: row.key_fingerprint,
+            registeredAt: row.key_created_at.toISOString(),
+          }
+        : null,
     executionAllowed: false,
     permissionType: "research-profile" as const,
   };
@@ -43,10 +53,14 @@ export async function GET() {
     if (!(await consumeRateLimit("agents-read", owner.address)))
       return rateLimited();
     const rows = await agentDb()<AgentRow[]>`
-      SELECT id,label,host,allowed_networks,allowed_markets,created_at,expires_at,revoked_at
-      FROM prigenfi_research_agents
-      WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
-      ORDER BY created_at DESC LIMIT 100`;
+      SELECT a.id,a.label,a.host,a.allowed_networks,a.allowed_markets,a.created_at,
+        a.expires_at,a.revoked_at,
+        k.fingerprint AS key_fingerprint,k.created_at AS key_created_at
+      FROM prigenfi_research_agents a
+      LEFT JOIN prigenfi_agent_identity_keys k
+        ON k.agent_id=a.id AND k.revoked_at IS NULL
+      WHERE a.owner_address=${owner.address} AND a.chain_id=${owner.chainId}
+      ORDER BY a.created_at DESC LIMIT 100`;
     return reply({ agents: rows.map(publicRecord), executionAllowed: false });
   } catch (error) {
     return apiError(error);

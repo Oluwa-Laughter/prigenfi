@@ -60,3 +60,5 @@
 43a5c1c54a9ab4e68a6b1ae245e5f94b02d41f79:infra/zama-registry/testnet.json:generic-api-key:1457
 43a5c1c54a9ab4e68a6b1ae245e5f94b02d41f79:infra/zama-registry/testnet.json:generic-api-key:1482
 43a5c1c54a9ab4e68a6b1ae245e5f94b02d41f79:infra/zama-registry/testnet.json:generic-api-key:1507
+# Reviewed 2026-12-23: a literal test UUID used as an idempotency key, not a credential.
+f625e2d2db77de7b2b8fed1dae88a59165c7ad8e:tests/proposal-evidence.test.ts:generic-api-key:261

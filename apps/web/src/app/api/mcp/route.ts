@@ -64,8 +64,8 @@ export async function POST(req: Request) {
     const handler = createMcpHandler(() => createProfileScopedMcp(scope), {
       legacy: "stateless",
       responseMode: "json",
-      // A full proposal with eight research references fits in 16 KiB.
-      maxRequestBodySize: 16384,
+      // Eight research references plus a 4.4 KB post-quantum signature.
+      maxRequestBodySize: 24576,
       maxSubscriptions: 0,
     });
     try {

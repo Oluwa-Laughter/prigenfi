@@ -402,6 +402,8 @@ const expectedTools = [
   "proposal_list",
   "owner_mandate_get",
   "vault_batch_status",
+  "agent_proposal_attestation_message",
+  "quantum_privacy_posture",
 ].sort();
 const now = Math.floor(Date.now() / 1000);
 const research = (title: string) => ({

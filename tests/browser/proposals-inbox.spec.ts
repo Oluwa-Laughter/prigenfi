@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { createWalletClient, http, type Address } from "viem";
 import { foundry } from "viem/chains";
+import { ephemeralAgentIdentity } from "../helpers/agent-identity";
 
 // No screenshots, video or traces. The signed-in flow runs only against a
 // disposable local Anvil + Postgres; it never touches a public chain.
@@ -40,6 +41,30 @@ for (const width of WIDTHS) {
     await expect(inbox.getByRole("button", { name: /Approve/ })).toHaveCount(0);
     await expect(inbox.locator(".proposals-list-item")).toHaveCount(0);
     await expectNoOverflow(page, `signed-out inbox at ${width}px`);
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`quantum readiness is shown without overclaiming at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/privacy");
+    const posture = page.getByRole("region", {
+      name: "How ready PrigenFi is for quantum computers",
+    });
+    await expect(posture).toContainText("not quantum-safe end to end");
+    for (const title of [
+      "Post-quantum today",
+      "Ready to upgrade",
+      "Still exposed",
+      "Not established",
+    ])
+      await expect(posture.getByRole("heading", { name: title })).toBeVisible();
+    await expect(posture.locator('[data-group="exposed"]')).toContainText(
+      "secp256k1",
+    );
+    await expectNoOverflow(page, `quantum readiness at ${width}px`);
   });
 }
 
@@ -301,6 +326,48 @@ test.describe("signed-in proposals inbox", () => {
         0,
       );
       await expectNoOverflow(page, `rejected detail at ${width}px`);
+
+      // Unsigned proposals say so, and the owner can require a signature.
+      await expect(detail.locator(".proposals-provenance")).toContainText(
+        "Not signed.",
+      );
+      const identity = page
+        .locator(".agent-account-entry")
+        .filter({ hasText: "Browser proposal agent" })
+        .locator(".agent-identity");
+      await expect(identity).toContainText("Off.");
+      const keyRequests: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().endsWith("/identity-key"))
+          keyRequests.push(request.postData() ?? "");
+      });
+      await identity.getByRole("button", { name: "Add agent key" }).click();
+      await expectNoOverflow(page, `identity form at ${width}px`);
+      const label = "PRIVATE KEY";
+      await identity
+        .getByLabel("Agent public key")
+        .fill(`-----BEGIN ${label}-----\nAAAA\n-----END ${label}-----`);
+      await identity
+        .getByRole("button", { name: "Require signed proposals" })
+        .click();
+      await expect(identity.getByRole("alert")).toContainText(
+        "It was not sent",
+      );
+      await expect(identity.getByLabel("Agent public key")).toHaveValue("");
+      expect(keyRequests).toEqual([]);
+      await identity
+        .getByLabel("Agent public key")
+        .fill(ephemeralAgentIdentity().publicKeyPem);
+      await identity
+        .getByRole("button", { name: "Require signed proposals" })
+        .click();
+      await expect(identity).toContainText("On.");
+      await expectNoOverflow(page, `identity on at ${width}px`);
+      await identity.getByRole("button", { name: "Remove key" }).click();
+      await identity
+        .getByRole("button", { name: "Confirm: accept unsigned" })
+        .click();
+      await expect(identity).toContainText("Off.");
       // Approving and rejecting never asked the wallet to sign or send.
       expect(
         await page.evaluate(

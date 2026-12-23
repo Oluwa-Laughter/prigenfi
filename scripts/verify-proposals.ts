@@ -12,6 +12,8 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 
+import { ephemeralAgentIdentity } from "../tests/helpers/agent-identity";
+
 const base = process.env.AGENT_AUTH_TEST_URL;
 if (
   !base ||
@@ -175,6 +177,8 @@ try {
     "proposal_list",
     "owner_mandate_get",
     "vault_batch_status",
+    "agent_proposal_attestation_message",
+    "quantum_privacy_posture",
   ])
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => /(?:sign|calldata|execute|deposit)/.test(n)));
@@ -288,6 +292,140 @@ try {
 } finally {
   await clientA.close().catch(() => {});
   await clientB.close().catch(() => {});
+}
+
+// Post-quantum agent identity. Its own profile keeps the counts below stable.
+const signedProfile = await profileWithKey(ownerA, ["stablecoins"]);
+const keyPath = `/api/agents/${signedProfile.id}/identity-key`;
+const identity = ephemeralAgentIdentity();
+const stranger = ephemeralAgentIdentity();
+const register = (pem: string, cookie = ownerA, origin?: string) =>
+  api(keyPath, "PUT", { publicKeyPem: pem }, cookie, origin);
+assert.equal((await register(identity.publicKeyPem, "")).status, 401);
+assert.equal((await register(identity.publicKeyPem, ownerB)).status, 404);
+assert.equal(
+  (await register(identity.publicKeyPem, ownerA, "https://forged.invalid"))
+    .status,
+  403,
+);
+const label = "PRIVATE KEY";
+const privatePem = await register(
+  `-----BEGIN ${label}-----\nAAAA\n-----END ${label}-----`,
+);
+assert.equal(privatePem.status, 400);
+assert.equal(privatePem.value.error, "PRIVATE_KEY_REFUSED");
+assert.equal((await register("nonsense")).value.error, "INVALID_PUBLIC_KEY");
+
+const signedClient = await mcp(signedProfile.token);
+let signedId: string;
+try {
+  const submit = (
+    idempotencyKey: string,
+    proposal: unknown,
+    signature?: Uint8Array,
+  ) =>
+    tool(signedClient, "agent_strategy_propose", {
+      idempotencyKey,
+      proposal,
+      ...(signature
+        ? {
+            provenance: {
+              algorithm: "ML-DSA-65",
+              signature: Buffer.from(signature).toString("base64"),
+            },
+          }
+        : {}),
+    });
+  const attest = async (idempotencyKey: string, proposal: unknown) =>
+    (
+      await tool(signedClient, "agent_proposal_attestation_message", {
+        idempotencyKey,
+        proposal,
+      })
+    ).value.message as string;
+
+  // A signature before any key is registered is refused, not ignored.
+  const early = randomUUID();
+  const draft = research("Signed vault research");
+  const earlyMessage = await attest(early, draft);
+  assert.equal(
+    (await submit(early, draft, identity.sign(earlyMessage))).value.error,
+    "NO_IDENTITY_KEY_REGISTERED",
+  );
+
+  const registered = await register(identity.publicKeyPem);
+  assert.equal(registered.status, 201);
+  assert.equal(registered.value.executionAllowed, false);
+
+  // A stolen access key alone: unsigned, or signed with the thief's own key.
+  const key = randomUUID();
+  const message = await attest(key, draft);
+  assert.equal(message.split("\n").length, 5);
+  assert.ok(message.includes(`origin: ${base}`));
+  assert.ok(message.includes(`profile: ${signedProfile.id}`));
+  assert.equal((await submit(key, draft)).value.error, "SIGNATURE_REQUIRED");
+  assert.equal(
+    (await submit(key, draft, stranger.sign(message))).value.error,
+    "SIGNATURE_INVALID",
+  );
+  const good = identity.sign(message);
+  // The signature covers this proposal and this retry key only.
+  assert.equal(
+    (await submit(key, research("Tampered after signing"), good)).value.error,
+    "SIGNATURE_INVALID",
+  );
+  assert.equal(
+    (await submit(randomUUID(), draft, good)).value.error,
+    "SIGNATURE_INVALID",
+  );
+  const accepted = await submit(key, draft, good);
+  assert.equal(accepted.value.proposalCreated, true);
+  signedId = accepted.value.proposal.proposalId;
+  assert.equal((await submit(key, draft, good)).value.idempotentReplay, true);
+  assert.equal((await submit(key, draft)).value.error, "SIGNATURE_REQUIRED");
+
+  const stored = await api(
+    `/api/proposals/${signedId}`,
+    "GET",
+    undefined,
+    ownerA,
+  );
+  const provenance = (
+    stored.value.proposal as { provenance: Record<string, string> }
+  ).provenance;
+  assert.equal(provenance.algorithm, "ML-DSA-65");
+  assert.match(provenance.fingerprint, /^[0-9a-f]{64}$/);
+
+  // Replacing the key ends the old one at once; history stays attributed.
+  assert.equal((await register(stranger.publicKeyPem)).status, 201);
+  const next = randomUUID();
+  const nextMessage = await attest(next, draft);
+  assert.equal(
+    (await submit(next, draft, identity.sign(nextMessage))).value.error,
+    "SIGNATURE_INVALID",
+  );
+  const listed = await api("/api/proposals", "GET", undefined, ownerA);
+  assert.equal(
+    (
+      listed.value.proposals as {
+        id: string;
+        provenance: { fingerprint: string } | null;
+      }[]
+    ).find((p) => p.id === signedId)?.provenance?.fingerprint,
+    provenance.fingerprint,
+  );
+
+  // Only the owner can turn signing off again.
+  assert.equal((await api(keyPath, "DELETE", undefined, ownerB)).status, 404);
+  assert.equal((await api(keyPath, "DELETE", undefined, ownerA)).status, 200);
+  assert.equal((await api(keyPath, "DELETE", undefined, ownerA)).status, 404);
+  assert.equal((await submit(next, draft)).value.proposalCreated, true);
+
+  const posture = await tool(signedClient, "quantum_privacy_posture", {});
+  assert.equal(posture.value.quantumSafe, false);
+  assert.equal(posture.value.executionAllowed, false);
+} finally {
+  await signedClient.close().catch(() => {});
 }
 
 // Owner B sees nothing of owner A and cannot decide A's proposal.

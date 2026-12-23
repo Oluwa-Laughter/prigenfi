@@ -382,7 +382,7 @@ Same per-build checks, doc updates, commit/push and STOP rules as Master C.
 === Subagent D5 (launch FIRST, background, own worktree, branch track/agent-runtime; same subagent rules as Master C) ===
 Build 5, agent runtime and owner mandate (no execution authority):
 
-1. Owner mandate (migration 0011):
+1. Owner mandate (migration 0012; 0011 is the post-quantum agent identity):
 - allowed vault ids from the catalog;
 - maximum sizing hint (small or medium);
 - research cadence;
@@ -414,7 +414,7 @@ D7, public testnet preview (ask me before every cloud action):
 1. Prepare everything without creating resources:
 - a deployment checklist for the Vercel project (apps/web plus services/api per vercel.json) and a managed Postgres with TLS (Neon or similar);
 - the server env list from .env.example;
-- the migration 0001–0011 runbook with backup and restore;
+- the migration 0001–0012 runbook with backup and restore;
 - cron for the job runner;
 - the hosted MCP and OAuth flags left OFF by default.
 2. Add observability: structured logs, an error-reporting hook behind an env var (off when unset), a health/readiness endpoint covering DB, RPC and the job queue, and alert rules documented.

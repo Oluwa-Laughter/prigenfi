@@ -69,6 +69,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: No signing keys or seed phrases in any env file
         run: pnpm env:check --all
+      - name: Third-party licence notices match the installed packages
+        run: pnpm licenses:check
       - name: Verify pinned official Zama Sepolia registry snapshot
         run: pnpm verify:swap:source
       - name: Compile contracts and verify generated artifacts

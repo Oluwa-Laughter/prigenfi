@@ -21,7 +21,7 @@ A proposal is a request for the wallet owner's agreement. It is not an order, a 
 ## Writing rules
 
 1. **No amounts.** Never write a token amount, a dollar or euro figure, a price target or a balance anywhere, including the title and rationale. The server rejects money amounts in text. Use only the `sizingHint` for size.
-2. **No calldata, signatures, keys or long hex.** Do not paste transaction data, signatures, ciphertext handles or anything that looks like key material.
+2. **No calldata, signatures, keys or long hex in the proposal.** Do not paste transaction data, signatures, ciphertext handles or anything that looks like key material.
 3. **Title** (4 to 100 characters): what and where, in plain words. **Rationale** (20 to 1200 characters): why now, the main risk, and what would make the owner say no.
 4. **References**: one to eight, each with `source`, https `url`, `observedAt` (ISO time, within the last 24 hours) and a short `summary` of what the source says.
 5. **Expiry**: `expiresAt` in Unix seconds, between five minutes and seven days ahead. Pick the shortest window in which the research stays true.
@@ -31,7 +31,8 @@ A proposal is a request for the wallet owner's agreement. It is not an order, a 
 
 1. Call `agent_strategy_propose` with a fresh UUID `idempotencyKey`. On a network error, retry with the **same** key and the **same** proposal; the server returns the existing proposal instead of a duplicate. A different proposal under a reused key is refused as a conflict.
 2. If the result is a policy refusal, report the findings to the owner and stop. Do not reword a proposal to get around a finding.
-3. A profile can have at most twenty pending proposals. Do not flood the owner's inbox.
+3. If the result is `SIGNATURE_REQUIRED` or `SIGNATURE_INVALID`, the owner requires proposals signed by this agent's own key. Follow the `prigenfi-quantum-safe-agent` skill. Never look for a way around it.
+4. A profile can have at most twenty pending proposals. Do not flood the owner's inbox.
 
 ## Following up
 

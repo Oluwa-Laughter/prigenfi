@@ -32,7 +32,7 @@ PRIGENFI_MCP_DEV_TOOLS=1 pnpm mcp:dev  # developer-only local Anvil AgentVault; 
 | `agent_proposal_status`            | Reports `LOCAL_STDIO_HAS_NO_PROPOSAL_STORE` over stdio; owner decisions are readable only through the hosted profile                                                                                 |
 | `agent_execution_status`           | Explicit `NO_VERIFIED_TRADING_VENUE` / `privateExecution:false` response; never fake a fill                                                                                                          |
 
-The standard default MCP server advertises these **fourteen tools** and one prompt, `interpret_private_defi_goal`. The prompt is for a **connected AI host's own model** to interpret a voluntarily shared user goal. It does not load an LLM or a model key within PrigenFi. The host can see the user's goal, and public market requests can expose token symbols/addresses to DEX Screener. Do not transmit confidential user data to an untrusted host or public provider.
+The standard default MCP server advertises these **fifteen tools** and one prompt, `interpret_private_defi_goal`. The prompt is for a **connected AI host's own model** to interpret a voluntarily shared user goal. It does not load an LLM or a model key within PrigenFi. The host can see the user's goal, and public market requests can expose token symbols/addresses to DEX Screener. Do not transmit confidential user data to an untrusted host or public provider.
 
 Only when explicitly configured with a **local Anvil chain-31337 vault client** does the server additionally register the following developer-only tools:
 
@@ -75,7 +75,7 @@ Use [AGENT_CONNECTION.md](AGENT_CONNECTION.md) for installation in Codex / Claud
 
 ## Hosted owner-scoped MCP and OAuth 2.1 — December 7, 2026
 
-The web app's `POST /api/mcp` (Streamable HTTP, official SDK 2.4.0) exposes **twelve tools** for one wallet-owned research profile: `research_scope_get`, `research_market_search`, `research_pair_lookup`, `research_market_integrity_check`, `agent_execution_status`, `confidential_vault_catalog`, `confidential_vault_status`, `agent_strategy_propose`, `agent_proposal_status`, `proposal_list`, `owner_mandate_get` and `vault_batch_status`, plus the host prompt `interpret_scoped_research_goal`. The three tools added in this build:
+The web app's `POST /api/mcp` (Streamable HTTP, official SDK 2.4.0) exposes **fourteen tools** for one wallet-owned research profile: `quantum_privacy_posture`, `agent_proposal_attestation_message`, `research_scope_get`, `research_market_search`, `research_pair_lookup`, `research_market_integrity_check`, `agent_execution_status`, `confidential_vault_catalog`, `confidential_vault_status`, `agent_strategy_propose`, `agent_proposal_status`, `proposal_list`, `owner_mandate_get` and `vault_batch_status`, plus the host prompt `interpret_scoped_research_goal`. The three tools added in this build:
 
 | Hosted tool          | Real capability                                                                                                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

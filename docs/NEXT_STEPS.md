@@ -1,5 +1,14 @@
 # Next engineering milestones
 
+## Post-quantum and licensing — December 23, 2026
+
+- **Owner, before any commercial or mainnet launch:** obtain Zama's commercial patent licence (hello@zama.org). BSD-3-Clause-Clear grants no patent rights. See `THIRD_PARTY_NOTICES.md`.
+- **Owner:** choose a licence for PrigenFi's own code, or keep it proprietary.
+- **Operators:** apply migration 0011 before deploying this version; proposals and profiles read its tables.
+- Run one agent proposal signed by the OpenSSL 3.5+ command line (not available in the build environment) to confirm the documented commands.
+- Next post-quantum steps: native ML-DSA when the pinned Node runtime ships it; an on-chain ERC-7913 post-quantum verifier only when a reviewed one exists; ask Zama about input proofs and attestation signatures.
+- The next product build is unchanged: Master D (`docs/CLAUDE_CLI_PROMPTS.md`). Its owner-mandate migration is now 0012.
+
 ## Master C progress — December 7, 2026
 
 - **Build 1 (hygiene): done.** `.env` key line removed; `pnpm env:check --all` fails on key-like variables in any `.env*` file and runs in CI; legacy `/vault` UI removed (`AgentVault` contracts/tests remain, dev-only); `AgentVault` MCP tools need `PRIGENFI_MCP_DEV_TOOLS=1`; owner/sign-in rate limits (migration 0008); CSP and security headers. The durable-jobs migration in Build 3 therefore becomes **0009**.

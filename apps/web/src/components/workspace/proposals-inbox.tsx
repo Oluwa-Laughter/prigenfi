@@ -24,6 +24,11 @@ type Proposal = {
   status: "pending" | "approved" | "rejected" | "expired" | "withdrawn";
   title: string;
   agent: { id: string; label: string };
+  provenance: {
+    algorithm: string;
+    fingerprint: string;
+    verifiedAt: string;
+  } | null;
   proposal: {
     rationale: string;
     researchReferences: Reference[];
@@ -405,6 +410,14 @@ export function ProposalsInbox() {
               </p>
               <p className="proposals-expiry">
                 {expiryText(selected.expiresAt, now)}
+              </p>
+              <p
+                className="proposals-provenance"
+                data-signed={selected.provenance ? "true" : "false"}
+              >
+                {selected.provenance
+                  ? `Signed by your agent. PrigenFi verified its post-quantum signature (${selected.provenance.algorithm}, key ${selected.provenance.fingerprint.slice(0, 16)}…).`
+                  : "Not signed. Anyone holding this agent's access key could have sent it. Add the agent's key in its profile to require signatures."}
               </p>
               <h4>Why the agent suggests it</h4>
               <p>{selected.proposal.rationale}</p>

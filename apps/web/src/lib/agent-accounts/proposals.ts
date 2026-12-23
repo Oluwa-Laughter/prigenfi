@@ -11,8 +11,12 @@ import {
   type ProposalKind,
   type ProposalStatus,
   type StrategyProposalDraft,
-  strategyProposalSubmissionSchema,
 } from "@prigenfi/shared/strategy-proposals";
+import {
+  AGENT_SIGNATURE_ALGORITHM,
+  canonicalJson,
+  hostedProposalSubmissionSchema,
+} from "@prigenfi/shared/agent-provenance";
 import {
   EVIDENCE_STEP_LABEL,
   type EvidenceReceipt,
@@ -22,7 +26,9 @@ import {
   verifyDepositEvidence,
 } from "@prigenfi/shared/proposal-evidence";
 import type { Address, Hex } from "viem";
+import { agentAccountsConfig } from "./config";
 import { agentDb } from "./db";
+import { checkProvenance, type ProvenanceRefusal } from "./identity-keys";
 
 /**
  * Durable, owner-scoped strategy proposals (migration 0006).
@@ -60,7 +66,14 @@ type ProposalRow = {
   created_at: Date;
   expires_at: Date;
   decided_at: Date | null;
+  provenance_fingerprint: string | null;
+  provenance_verified_at: Date | null;
 };
+/** Columns the agent-facing queries select. */
+type AgentProposalRow = Omit<
+  ProposalRow,
+  "agent_label" | "provenance_fingerprint" | "provenance_verified_at"
+>;
 type DecisionRow = {
   actor: "agent" | "owner" | "system";
   action: string;
@@ -85,20 +98,8 @@ type StoredPolicy = {
   evaluatedAt: string;
 };
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object")
-    return `{${Object.keys(value)
-      .sort()
-      .map(
-        (key) =>
-          `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`,
-      )
-      .join(",")}}`;
-  return JSON.stringify(value);
-}
 const hash = (value: unknown) =>
-  createHash("sha256").update(canonical(value)).digest("hex");
+  createHash("sha256").update(canonicalJson(value)).digest("hex");
 
 function ownerRecord(
   row: ProposalRow,
@@ -111,6 +112,14 @@ function ownerRecord(
     status: row.status,
     title: row.proposal.title,
     agent: { id: row.agent_id, label: row.agent_label },
+    provenance:
+      row.provenance_fingerprint && row.provenance_verified_at
+        ? {
+            algorithm: AGENT_SIGNATURE_ALGORITHM,
+            fingerprint: row.provenance_fingerprint,
+            verifiedAt: row.provenance_verified_at.toISOString(),
+          }
+        : null,
     proposal: row.proposal,
     policy: {
       findings: row.policy.findings,
@@ -156,7 +165,7 @@ function ownerRecord(
 export type OwnerProposalRecord = ReturnType<typeof ownerRecord>;
 
 /** Status as the proposing agent may see it: no owner identity, no trail. */
-function agentRecord(row: Omit<ProposalRow, "agent_label">) {
+function agentRecord(row: AgentProposalRow) {
   return {
     proposalId: row.id,
     kind: row.kind,
@@ -217,6 +226,7 @@ export type CreateProposalResult =
   | { status: "invalid"; evaluation: unknown }
   | { status: "scope_denied" }
   | { status: "refused"; evaluation: unknown }
+  | { status: "provenance_refused"; reason: ProvenanceRefusal }
   | { status: "conflict" }
   | { status: "full" }
   | {
@@ -239,7 +249,7 @@ export async function createAgentProposal(
   } = {},
 ): Promise<CreateProposalResult> {
   const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
-  const parsed = strategyProposalSubmissionSchema.safeParse(input);
+  const parsed = hostedProposalSubmissionSchema.safeParse(input);
   const raw =
     input && typeof input === "object" && "proposal" in input
       ? (input as { proposal: unknown }).proposal
@@ -271,7 +281,20 @@ export async function createAgentProposal(
   const sql = agentDb();
   return sql.begin(async (tx): Promise<CreateProposalResult> => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
-    const existing = await tx<Omit<ProposalRow, "agent_label">[]>`
+    // Before anything else, including replays and the pending limit.
+    const provenance = await checkProvenance(
+      tx,
+      {
+        origin: agentAccountsConfig().origin,
+        profileId: agent.agentId,
+        idempotencyKey: parsed.data.idempotencyKey,
+      },
+      draft,
+      parsed.data.provenance,
+    );
+    if (provenance.status === "refused")
+      return { status: "provenance_refused", reason: provenance.reason };
+    const existing = await tx<AgentProposalRow[]>`
       SELECT id,agent_id,kind,proposal,policy,status,request_hash,created_at,expires_at,decided_at
       FROM prigenfi_strategy_proposals
       WHERE agent_id=${agent.agentId} AND idempotency_key=${parsed.data.idempotencyKey}`;
@@ -288,7 +311,7 @@ export async function createAgentProposal(
       WHERE agent_id=${agent.agentId} AND status='pending' AND expires_at>now()`;
     if (pending[0].count >= MAX_PENDING_PROPOSALS_PER_AGENT)
       return { status: "full" };
-    const rows = await tx<Omit<ProposalRow, "agent_label">[]>`
+    const rows = await tx<AgentProposalRow[]>`
       INSERT INTO prigenfi_strategy_proposals
         (owner_address,account_chain_id,agent_id,idempotency_key,request_hash,
          kind,proposal,policy,expires_at)
@@ -300,6 +323,11 @@ export async function createAgentProposal(
     await tx`INSERT INTO prigenfi_strategy_proposal_decisions
       (proposal_id,actor,action,from_status,to_status,idempotency_key)
       VALUES (${rows[0].id},'agent','proposed',NULL,'pending',${parsed.data.idempotencyKey})`;
+    if (provenance.status === "verified")
+      await tx`INSERT INTO prigenfi_proposal_provenance
+        (proposal_id,identity_key_id,message,signature)
+        VALUES (${rows[0].id},${provenance.keyId},${provenance.message},
+          ${Buffer.from(provenance.signature)})`;
     return { status: "created", proposal: agentRecord(rows[0]), evaluation };
   });
 }
@@ -315,7 +343,7 @@ export async function agentProposalStatus(
       address: agent.ownerAddress,
       chainId: agent.chainId,
     });
-    const rows = await tx<Omit<ProposalRow, "agent_label">[]>`
+    const rows = await tx<AgentProposalRow[]>`
       SELECT id,agent_id,kind,proposal,policy,status,request_hash,created_at,expires_at,decided_at
       FROM prigenfi_strategy_proposals
       WHERE id=${proposalId} AND agent_id=${agent.agentId}
@@ -375,7 +403,7 @@ export async function listAgentProposals(
     }
     // The anchor row's own timestamp is compared in SQL, at full precision.
     const rows = after
-      ? await tx<Omit<ProposalRow, "agent_label">[]>`
+      ? await tx<AgentProposalRow[]>`
           SELECT p.id,p.agent_id,p.kind,p.proposal,p.policy,p.status,p.request_hash,
             p.created_at,p.expires_at,p.decided_at
           FROM prigenfi_strategy_proposals p,
@@ -385,7 +413,7 @@ export async function listAgentProposals(
             AND (${status}::text IS NULL OR p.status=${status}::text)
             AND (p.created_at,p.id) < (c.created_at,c.id)
           ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit + 1}`
-      : await tx<Omit<ProposalRow, "agent_label">[]>`
+      : await tx<AgentProposalRow[]>`
           SELECT id,agent_id,kind,proposal,policy,status,request_hash,
             created_at,expires_at,decided_at
           FROM prigenfi_strategy_proposals
@@ -407,8 +435,11 @@ export async function listAgentProposals(
 
 const selectOwnerRows = `
   SELECT p.id,p.agent_id,a.label AS agent_label,p.kind,p.proposal,p.policy,p.status,
-    p.request_hash,p.created_at,p.expires_at,p.decided_at
-  FROM prigenfi_strategy_proposals p JOIN prigenfi_research_agents a ON a.id=p.agent_id`;
+    p.request_hash,p.created_at,p.expires_at,p.decided_at,
+    k.fingerprint AS provenance_fingerprint,v.verified_at AS provenance_verified_at
+  FROM prigenfi_strategy_proposals p JOIN prigenfi_research_agents a ON a.id=p.agent_id
+  LEFT JOIN prigenfi_proposal_provenance v ON v.proposal_id=p.id
+  LEFT JOIN prigenfi_agent_identity_keys k ON k.id=v.identity_key_id`;
 
 export async function listOwnerProposals(owner: ProposalOwner) {
   const sql = agentDb();

@@ -26,7 +26,7 @@ async function sourceFiles(dir: string): Promise<string[]> {
 
 // Call sites that create, verify or derive keys, signatures, ciphertexts or secrets.
 const CRYPTO_CALL =
-  /createHash\(|createHmac\(|createCipheriv\(|randomBytes\(|recoverMessageAddress|verifyMessage\(|verifyTypedData\(|SignerECDSA|MultiSignerERC7913|ECDSA\.recover/;
+  /createHash\(|createHmac\(|createCipheriv\(|randomBytes\(|recoverMessageAddress|verifyMessage\(|verifyTypedData\(|SignerECDSA|MultiSignerERC7913|ECDSA\.recover|ml_dsa\d+|ml_kem\d+|slh_dsa/;
 
 describe("cryptographic inventory", () => {
   it("has unique ids and evidence that exists in the repository", async () => {

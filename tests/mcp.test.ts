@@ -18,6 +18,7 @@ const names = [
   "confidential_vault_status",
   "agent_strategy_propose",
   "agent_proposal_status",
+  "quantum_privacy_posture",
 ];
 // No tool output may carry an amount field or calldata-like hex.
 function expectNoAmountOrCalldata(text: string) {

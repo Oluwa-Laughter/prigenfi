@@ -18,7 +18,7 @@
  * - host-dependent: depends on the hosting/runtime configuration.
  */
 
-export const CRYPTO_INVENTORY_REVIEWED_AT = "2026-12-05";
+export const CRYPTO_INVENTORY_REVIEWED_AT = "2026-12-23";
 
 export type QuantumStatus =
   | "quantum-vulnerable"
@@ -183,6 +183,23 @@ export const CRYPTO_INVENTORY: readonly CryptoInventoryEntry[] = [
     },
     migration:
       "Add a reviewed post-quantum ERC-7913 verifier (for example ML-DSA, Falcon/FN-DSA or SLH-DSA) and rotateSigner to it once an audited verifier and acceptable gas cost exist.",
+  },
+  {
+    id: "agent-proposal-signature",
+    layer: "agent",
+    primitive:
+      "ML-DSA-65 (FIPS 204) signature, verified with @noble/post-quantum",
+    use: "Proving which agent wrote a proposal, once the owner registers its public key",
+    owner: "prigenfi",
+    status: "quantum-resistant-lattice",
+    harvestNowDecryptLater: false,
+    evidence: {
+      kind: "repo",
+      file: "packages/shared/src/agent-provenance.ts",
+      contains: "ml_dsa65.verify",
+    },
+    migration:
+      "Provenance only, never wallet authority. The verification library has no independent third-party audit; re-review it at every upgrade and prefer Node's native ML-DSA once the pinned runtime ships it.",
   },
   {
     id: "agent-session-caller",

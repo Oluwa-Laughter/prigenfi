@@ -645,3 +645,15 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
   - email (no provider; owners have no stored email);
   - a full event indexer.
 - `executionAllowed:false` everywhere.
+
+## December 23, 2026 — post-quantum agent identity, readiness view, third-party notices
+
+- **CI repaired.** The `security` job had failed since `f625e2d` on one Gitleaks finding: a literal test UUID named `key` in `tests/proposal-evidence.test.ts`. Reviewed as a false positive and exempted by exact commit/path/rule/line fingerprint only.
+- **Agent identity (migration 0011):** owner-registered ML-DSA-65 public keys, `PUT`/`DELETE /api/agents/:id/identity-key`, fail-closed signature check in `createAgentProposal`, append-only provenance table, owner control and signed/unsigned notice on `/agents`. Verification only; no private key is created, accepted or stored. See `docs/POST_QUANTUM_READINESS.md`.
+- **MCP:** hosted tools 12 → 14 (`agent_proposal_attestation_message`, `quantum_privacy_posture`), local 14 → 15 (`quantum_privacy_posture`). Hosted request limit 16 → 24 KiB for the 4.4 KB signature. Sixth public skill: `prigenfi-quantum-safe-agent`.
+- **Readiness view:** `/privacy` shows the cryptographic inventory in plain language, including what is still exposed.
+- **Licences:** `THIRD_PARTY_NOTICES.md` and `/third-party-licenses.txt` generated from installed production packages; `pnpm licenses:check` runs in CI and stops on an unreviewed licence. **Finding:** Zama's libraries grant no patent rights; Zama requires a commercial patent licence for commercial use.
+- **Dependency:** `@noble/post-quantum` 0.7.1 (pinned; no independent third-party audit).
+- **Checks (cloud session, Node 22.23.5, disposable Postgres 16 and Anvil):** typecheck, lint, format, build; `LOCAL_INTEGRATION=1 pnpm test` 301/301; `test:agent-accounts`, `test:profile-mcp`, `test:proposals`, `test:mcp-oauth`, `test:jobs`; migrations applied twice; all browser specs at 320–1440 px. All 15 NIST ACVP cases match. Mutations: accepting unsigned proposals and accepting bad signatures were each caught by `test:proposals`.
+- **Environment notes:** browser specs ran with the container's own Chromium build through an untracked config. Early failures came from running sign-in suites in parallel against one server (its rate limit) and from the test Postgres losing access to its data folder; neither was a product fault.
+- **Not run:** Foundry and Slither locally (no contract changed; CI runs both); a signature from the OpenSSL command line (3.5 not available here); any Sepolia transaction; any deployment.
