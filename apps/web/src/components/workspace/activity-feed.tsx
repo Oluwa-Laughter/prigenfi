@@ -19,7 +19,7 @@ type Item =
   | {
       type: "control";
       at: string;
-      action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+      action: keyof typeof CONTROL;
     }
   | {
       type: "decision";
@@ -83,6 +83,8 @@ const CONTROL = {
   resumed: "You resumed your agents",
   "mandate-set": "You set your agent mandate",
   "mandate-removed": "You removed your agent mandate",
+  "agent-started": "You started the PrigenFi agent",
+  "agent-stopped": "The PrigenFi agent was switched off",
 } as const;
 const STEP: Record<string, string> = {
   "operator-grant": "Operator grant",

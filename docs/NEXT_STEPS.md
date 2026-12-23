@@ -4,10 +4,10 @@
 
 - **Owner, before any commercial or mainnet launch:** obtain Zama's commercial patent licence (hello@zama.org). BSD-3-Clause-Clear grants no patent rights. See `THIRD_PARTY_NOTICES.md`.
 - PrigenFi's own code is MIT-licensed (owner decision, 2026-12-23). This does not cover Zama's patents: anyone using PrigenFi commercially needs their own arrangement with Zama.
-- **Operators:** apply migrations 0011 and 0012 before deploying this version; proposals and profiles read its tables.
+- **Operators:** apply migrations 0011 to 0013 before deploying this version; proposals and profiles read its tables.
 - Run one agent proposal signed by the OpenSSL 3.5+ command line (not available in the build environment) to confirm the documented commands.
 - Next post-quantum steps: native ML-DSA when the pinned Node runtime ships it; an on-chain ERC-7913 post-quantum verifier only when a reviewed one exists; ask Zama about input proofs and attestation signatures.
-- Owner mandate and pause switch are built (migration 0012). Next in Build 5: the PrigenFi-run agent on the job runner, which must require an active mandate and stop on pause. The rest of Master D (`docs/CLAUDE_CLI_PROMPTS.md`) is unchanged; the next migration is 0013.
+- Owner mandate and pause switch are built (migration 0012). The rule-based PrigenFi agent is built (migration 0013). **Next:** its first live run (`pnpm worker` with `SEPOLIA_RPC_URL`, agent on in `/settings`); then Master D from D0. The next migration is 0014.
 
 ## Master C progress — December 7, 2026
 

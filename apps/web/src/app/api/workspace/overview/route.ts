@@ -26,11 +26,12 @@ export async function GET() {
             AND expires_at<=now()+interval '48 hours')::int AS expiring,
           count(*) FILTER (WHERE revoked_at IS NOT NULL OR expires_at<=now())::int AS inactive
         FROM prigenfi_research_agents
-        WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}`,
+        WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
+          AND host<>'prigenfi'`,
       sql<Profile[]>`
         SELECT id,label,host,expires_at FROM prigenfi_research_agents
         WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
-          AND revoked_at IS NULL AND expires_at>now()
+          AND host<>'prigenfi' AND revoked_at IS NULL AND expires_at>now()
         ORDER BY created_at DESC LIMIT 3`,
       watchedMarkets(owner, 5),
       sql<{ total: number }[]>`

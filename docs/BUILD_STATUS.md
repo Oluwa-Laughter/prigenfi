@@ -665,3 +665,10 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
 - **Checks (cloud session, disposable Postgres and Anvil):** typecheck, lint, format, build, `LOCAL_INTEGRATION=1 pnpm test`, all six Postgres suites including the new `pnpm test:owner-controls` (now in CI), browser specs at 320–1440 px, migrations applied twice.
 - **Mutations, each caught by `test:owner-controls`:** proposal creation ignoring the pause, creation without the owner lock, MCP ignoring the pause, and resume keeping old access alive.
 - **Not run:** Foundry/Slither locally (no contract changed; CI runs them), any Sepolia transaction, any deployment. Deposit proposals in the new suite use a labelled vault-status fixture because the test server has no Sepolia RPC.
+
+## December 23, 2026 — PrigenFi's own agent (Build 5, item 3)
+
+- Migration 0013, `packages/shared/src/runtime-agent.ts` (pure rules), `apps/web/src/lib/jobs/prigenfi-agent.ts` (job `prigenfi-agent`, 15 min), start/stop on `/api/owner-controls`, `/settings` panel with per-vault reasons, built-in label in the proposals inbox, activity entries. See `docs/AGENT_ORCHESTRATION.md`.
+- **Checks (cloud session, disposable Postgres and Anvil):** typecheck, lint, format, build; `LOCAL_INTEGRATION=1 pnpm test` 326/326; all six Postgres suites; all browser specs at 320–1440 px; migrations applied twice; `pnpm worker --once` with no owners switched on.
+- **Mutations:** not re-checking the off switch, ignoring the peg, and removing the one-waiting-suggestion limit are each caught. The last one first survived; a test for a run finishing in the middle of another was added.
+- **Not verified:** any live run. Vault and market readings in the tests are labelled fixtures, because Sepolia RPC and `api.dexscreener.com` are not reachable from this environment. In particular, whether DEX Screener returns a $1M+ Ethereum pool with **USDT** as the base token is unknown; if not, cUSDT vaults show "No reliable price check" and are never suggested.

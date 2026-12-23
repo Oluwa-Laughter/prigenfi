@@ -12,6 +12,7 @@ export const JOB_KINDS = [
   "vault-health",
   "research-freshness",
   "webhook-delivery",
+  "prigenfi-agent",
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
@@ -21,6 +22,7 @@ export const PERIODIC_JOBS: { kind: JobKind; everySeconds: number }[] = [
   { kind: "evidence-reconcile", everySeconds: 60 },
   { kind: "vault-health", everySeconds: 600 },
   { kind: "research-freshness", everySeconds: 600 },
+  { kind: "prigenfi-agent", everySeconds: 900 },
 ];
 
 export function periodicDedupeKey(

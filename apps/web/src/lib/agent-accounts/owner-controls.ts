@@ -60,14 +60,40 @@ export async function mandateView(owner: ControlOwner, sql: Sql = agentDb()) {
   };
 }
 
+type RuntimeCheck = { vaultId: string; result: string };
+async function runtimeView(sql: Sql, owner: ControlOwner) {
+  const rows = await sql<
+    {
+      started_at: Date;
+      last_run_at: Date | null;
+      last_outcome: string | null;
+      last_checks: RuntimeCheck[];
+    }[]
+  >`
+    SELECT started_at,last_run_at,last_outcome,last_checks
+    FROM prigenfi_runtime_agents
+    WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}`;
+  const row = rows[0];
+  return row
+    ? {
+        startedAt: row.started_at.toISOString(),
+        lastRunAt: row.last_run_at?.toISOString() ?? null,
+        lastOutcome: row.last_outcome,
+        checks: row.last_checks,
+      }
+    : null;
+}
+
 export async function ownerControls(owner: ControlOwner) {
   const sql = agentDb();
-  const [pausedAt, view] = await Promise.all([
+  const [pausedAt, view, runtime] = await Promise.all([
     agentsPaused(owner, sql),
     mandateView(owner, sql),
+    runtimeView(sql, owner),
   ]);
   return {
     pausedAt,
+    runtime,
     mandateStatus: view.status,
     mandate: view.mandate,
     vaults: PINNED_CONFIDENTIAL_VAULT_CATALOG.vaults.map((vault) => ({
@@ -108,6 +134,8 @@ export async function pauseAgents(owner: ControlOwner) {
       VALUES (${owner.address},${owner.chainId})
       ON CONFLICT DO NOTHING RETURNING paused_at`;
     const revoked = await revokeAllAccess(tx, owner);
+    // PrigenFi's own agent is switched off too; resuming does not restart it.
+    if (await switchOff(tx, owner)) await record(tx, owner, "agent-stopped");
     const proposals = await tx`
       WITH changed AS (
         UPDATE prigenfi_strategy_proposals SET status='expired',decided_at=now()
@@ -137,6 +165,72 @@ export async function resumeAgents(owner: ControlOwner) {
     await revokeAllAccess(tx, owner);
     await record(tx, owner, "resumed");
   });
+}
+
+const switchOff = async (tx: Sql, owner: ControlOwner) =>
+  (
+    await tx`DELETE FROM prigenfi_runtime_agents
+      WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
+      RETURNING agent_id`
+  ).length > 0;
+
+/** Switch on PrigenFi's own agent. It needs limits to work inside. */
+export async function startBuiltInAgent(
+  owner: ControlOwner,
+): Promise<"started" | "paused" | "mandate_required"> {
+  return agentDb().begin(async (tx) => {
+    await lock(tx, owner);
+    if (await agentsPaused(owner, tx)) return "paused";
+    const mandate = await currentMandate(tx, owner);
+    if (
+      mandateStatus(mandate, Math.floor(Date.now() / 1000)) !== "active" ||
+      !mandate?.rules.allowedVaultIds.length
+    )
+      return "mandate_required";
+    const existing = await tx<{ id: string }[]>`
+      SELECT id FROM prigenfi_research_agents
+      WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
+        AND host='prigenfi' AND revoked_at IS NULL
+        AND expires_at>now()+interval '1 year' LIMIT 1`;
+    const profile = existing.length
+      ? existing
+      : await tx<{ id: string }[]>`
+          INSERT INTO prigenfi_research_agents
+            (owner_address,chain_id,label,host,allowed_networks,allowed_markets,expires_at)
+          VALUES (${owner.address},${owner.chainId},'PrigenFi agent','prigenfi',
+            '{ethereum}','{defi}',now()+interval '10 years') RETURNING id`;
+    const started = await tx`
+      INSERT INTO prigenfi_runtime_agents (owner_address,chain_id,agent_id)
+      VALUES (${owner.address},${owner.chainId},${profile[0].id})
+      ON CONFLICT DO NOTHING RETURNING agent_id`;
+    if (started.length) await record(tx, owner, "agent-started");
+    return "started";
+  });
+}
+
+export async function stopBuiltInAgent(owner: ControlOwner) {
+  await agentDb().begin(async (tx) => {
+    await lock(tx, owner);
+    if (await switchOff(tx, owner)) await record(tx, owner, "agent-stopped");
+  });
+}
+
+/** Re-checked under the owner's lock for every built-in agent proposal. */
+export async function builtInAgentReady(
+  tx: Sql,
+  owner: ControlOwner,
+  agentId: string,
+) {
+  const on = await tx`SELECT 1 FROM prigenfi_runtime_agents
+    WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
+      AND agent_id=${agentId}`;
+  return (
+    on.length > 0 &&
+    mandateStatus(
+      await currentMandate(tx, owner),
+      Math.floor(Date.now() / 1000),
+    ) === "active"
+  );
 }
 
 export async function setMandate(

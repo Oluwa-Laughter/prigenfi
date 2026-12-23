@@ -74,6 +74,19 @@ On `/settings` the owner can:
 
 Changes are recorded in an append-only trail shown on `/activity`. A mandate only narrows what agents may propose. It holds no amount and is never a budget, approval or spending permission. Local stdio MCP and the anonymous public research endpoint are not tied to an owner, so the pause does not apply to them. Proof: `tests/owner-mandate.test.ts`, `pnpm test:owner-controls`, `tests/browser/owner-controls.spec.ts`.
 
+## PrigenFi's own agent (2026-12-23, migration 0013)
+
+An owner can turn on an agent run by PrigenFi on `/settings`. It is a fixed set of rules on the durable job runner (`prigenfi-agent`, every 15 minutes), **not an AI model**.
+
+- **Starts only when** the owner turns it on, with an active mandate that names at least one vault. It does nothing while the mandate is expired or removed. Pausing turns it off; resuming does not turn it back on.
+- **Rules, all required:** the vault is in the mandate; its live Sepolia contracts match the pinned registry and deposits are open; the coin its test asset stands for is within 1% of the dollar in its deepest Ethereum pool of at least $1M (DEX Screener); no open proposal, overdue batch or too-recent suggestion for that vault; and no rejection by the owner in the last 7 days. Any missing reading means no suggestion. ctGBP vaults have no price reference, so they are never suggested.
+- **Choice:** the vault that has gone longest without a suggestion. It never claims a yield, because PrigenFi has no yield source.
+- **Output:** one waiting proposal at a time, always `small`, open for at most 24 hours, through the same policy and mandate checks as every other agent. The switch, pause and mandate are checked again under the owner's lock when the proposal is written.
+- **Transparency:** `/settings` shows the last run and the reason for each vault. The proposal says who drafted it and how it was chosen.
+- **No credential:** its internal profile cannot get an access key, OAuth grant or identity key.
+
+Proof: `tests/runtime-agent.test.ts`, `pnpm test:owner-controls`, `tests/browser/owner-controls.spec.ts`.
+
 ## Still missing
 
 - The in-browser owner-signed deposit flow: shield or encrypt, the batcher join and claim, a fresh live vault check at signing time, and the owner entering the amount in the browser wallet. Today the owner signs outside the app and links the hashes (step 6).

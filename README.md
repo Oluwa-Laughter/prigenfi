@@ -48,6 +48,7 @@ PrigenFi keeps the money side of your agent's work confidential:
 | **Confidential tokens**         | Shield test tokens into confidential tokens, decrypt your own balance, send privately and unshield.                                                             |
 | **Agent proposals**             | Your agent proposes; you approve or reject in your inbox. Every decision is kept in a permanent history.                                                        |
 | **Agent mandate**               | Set which vaults your agents may suggest, how large, how often and until when.                                                                                  |
+| **PrigenFi agent**              | Optional. Checks the vaults in your mandate about every 15 minutes and suggests a small deposit when one passes fixed rules. You still approve and sign.        |
 | **Pause switch**                | One action cancels all agent access and closes waiting proposals.                                                                                               |
 | **Portfolio**                   | Vault positions and pending batches, decrypted only in your browser.                                                                                            |
 | **Activity & alerts**           | An activity feed plus in-app and webhook notifications for new proposals, settled batches, a late keeper or a paused vault.                                     |
@@ -102,7 +103,7 @@ No PrigenFi tool can sign, move funds or decrypt anything. See [agent connection
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Confidential vaults, proposals, tracking | Working on Sepolia testnet; public hosting next                                                                                                                                                |
 | Agent execution with encrypted budgets   | In development. A smart-account module lets an agent deposit only into vaults you approved, within an **encrypted** spending budget. Requires independent review before any public deployment. |
-| PrigenFi-run agent with your mandate     | Planned. Scheduled research and proposals inside your mandate. The mandate and pause switch are built.                                                                                         |
+| PrigenFi-run agent with your mandate     | First version built: rule-based suggestions inside your mandate, with a pause switch. First live Sepolia run and yield data are next.                                                          |
 | Confidential swaps                       | Waiting on Zama's confidential RFQ to open to integrators. No public fallback.                                                                                                                 |
 | Mainnet                                  | After independent security review, hosted infrastructure and a staged launch.                                                                                                                  |
 

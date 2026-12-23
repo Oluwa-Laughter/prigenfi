@@ -11,6 +11,10 @@ import {
   confidentialVaultRpcProblem,
   readConfidentialVaultLiveStatus,
 } from "@prigenfi/shared/confidential-vault-status";
+import {
+  type MarketFeed,
+  searchPublicMarkets,
+} from "@prigenfi/shared/market-research";
 import { MAX_RESEARCH_AGE_SECONDS } from "@prigenfi/shared/strategy-proposals";
 import {
   type FinalityRule,
@@ -27,6 +31,7 @@ import { agentDb } from "../agent-accounts/db";
 import { expireAllDue } from "../agent-accounts/proposals";
 import { isPublicAddress } from "../agent-accounts/oauth-policy";
 import { notify } from "./notifications";
+import { runPrigenfiAgent } from "./prigenfi-agent";
 import {
   EXPIRING_WINDOW_SECONDS,
   type JobKind,
@@ -49,6 +54,7 @@ export type JobDeps = {
   chain: () => ChainClient | null;
   finality: FinalityRule;
   vaultLiveCheck: () => Promise<ConfidentialVaultLiveCheck>;
+  tokenMarkets: (address: string) => Promise<MarketFeed>;
   /** POST and return the HTTP status; throws on transport failure. */
   postWebhook: (
     url: string,
@@ -83,6 +89,8 @@ export function defaultJobDeps(
     finality: SEPOLIA_FINALITY,
     vaultLiveCheck: () =>
       readConfidentialVaultLiveStatus(PINNED_CONFIDENTIAL_VAULT_CATALOG, rpc),
+    tokenMarkets: (address) =>
+      searchPublicMarkets({ chain: "ethereum", query: address }),
     postWebhook: (url, body, headers) =>
       postGuarded(url, body, headers, appOrigin),
     operatorKey: env.PRIGENFI_AUTH_PROOF_KEY,
@@ -440,6 +448,7 @@ export function jobHandlers(deps: JobDeps): Record<JobKind, JobHandler> {
     "vault-health": () => vaultHealth(deps),
     "research-freshness": () => researchFreshness(deps),
     "webhook-delivery": (job) => webhookDelivery(deps, job),
+    "prigenfi-agent": (job) => runPrigenfiAgent(deps, job.dedupe_key),
   };
 }
 

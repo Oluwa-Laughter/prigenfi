@@ -40,6 +40,8 @@ export const ownerControlSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pause") }).strict(),
   z.object({ action: z.literal("resume") }).strict(),
   z.object({ action: z.literal("remove-mandate") }).strict(),
+  z.object({ action: z.literal("start-agent") }).strict(),
+  z.object({ action: z.literal("stop-agent") }).strict(),
   z
     .object({
       action: z.literal("set-mandate"),

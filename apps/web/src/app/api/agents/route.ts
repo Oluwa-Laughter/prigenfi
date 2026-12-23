@@ -60,6 +60,7 @@ export async function GET() {
       LEFT JOIN prigenfi_agent_identity_keys k
         ON k.agent_id=a.id AND k.revoked_at IS NULL
       WHERE a.owner_address=${owner.address} AND a.chain_id=${owner.chainId}
+        AND a.host<>'prigenfi'
       ORDER BY a.created_at DESC LIMIT 100`;
     return reply({ agents: rows.map(publicRecord), executionAllowed: false });
   } catch (error) {
@@ -91,7 +92,7 @@ export async function POST(req: Request) {
       const active = await tx<{ count: number }[]>`
         SELECT count(*)::int AS count FROM prigenfi_research_agents
         WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
-        AND revoked_at IS NULL AND expires_at>now()`;
+        AND host<>'prigenfi' AND revoked_at IS NULL AND expires_at>now()`;
       if (active[0].count >= 20) return null;
       return tx<AgentRow[]>`
         INSERT INTO prigenfi_research_agents

@@ -5318,6 +5318,9 @@ textarea:focus-visible {
   margin: 0 0 14px;
   font-size: 13px;
 }
+.owner-controls [data-agent] dl > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
 .owner-controls dl > div {
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr);
@@ -5383,7 +5386,8 @@ textarea:focus-visible {
   .owner-controls article {
     padding: 18px;
   }
-  .owner-controls dl > div {
+  .owner-controls dl > div,
+  .owner-controls [data-agent] dl > div {
     grid-template-columns: 1fr;
     gap: 2px;
   }

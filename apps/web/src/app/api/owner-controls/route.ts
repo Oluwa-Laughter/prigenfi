@@ -12,6 +12,8 @@ import {
   removeMandate,
   resumeAgents,
   setMandate,
+  startBuiltInAgent,
+  stopBuiltInAgent,
 } from "@/lib/agent-accounts/owner-controls";
 import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
 import { currentOwner } from "@/lib/agent-accounts/session";
@@ -62,7 +64,13 @@ export async function POST(req: Request) {
     if (input.action === "pause") stopped = await pauseAgents(owner);
     else if (input.action === "resume") await resumeAgents(owner);
     else if (input.action === "remove-mandate") await removeMandate(owner);
-    else if (
+    else if (input.action === "stop-agent") await stopBuiltInAgent(owner);
+    else if (input.action === "start-agent") {
+      const result = await startBuiltInAgent(owner);
+      if (result === "paused") return reply({ error: "AGENTS_PAUSED" }, 409);
+      if (result === "mandate_required")
+        return reply({ error: "ACTIVE_MANDATE_REQUIRED" }, 409);
+    } else if (
       (await setMandate(owner, input.rules, input.durationDays)) ===
       "unknown_vault"
     )

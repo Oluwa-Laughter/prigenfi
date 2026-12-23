@@ -313,6 +313,7 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
           };
         const error = {
           paused: "AGENTS_PAUSED_BY_OWNER",
+          agent_off: "PROPOSAL_STORE_UNAVAILABLE",
           invalid: "INVALID_PROPOSAL",
           refused: "PROPOSAL_REFUSED_BY_POLICY",
           conflict: "IDEMPOTENCY_CONFLICT",

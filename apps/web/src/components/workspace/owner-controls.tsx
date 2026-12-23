@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CirclePause, CirclePlay, SlidersHorizontal } from "lucide-react";
+import { Bot, CirclePause, CirclePlay, SlidersHorizontal } from "lucide-react";
 import type { MandateRules } from "@prigenfi/shared/owner-mandate";
+import type { RuntimeVaultResult } from "@prigenfi/shared/runtime-agent";
 import { useOwnerJson } from "./use-owner-json";
 
 type Controls = {
   owner: { address: string; chainId: number };
   pausedAt: string | null;
+  runtime: {
+    startedAt: string;
+    lastRunAt: string | null;
+    lastOutcome: string | null;
+    checks: { vaultId: string; result: RuntimeVaultResult }[];
+  } | null;
   mandateStatus: "not-set" | "active" | "expired";
   mandate: { rules: MandateRules; createdAt: string; expiresAt: string } | null;
   vaults: { id: string; name: string; asset: string }[];
@@ -24,6 +31,30 @@ const count = (n: number, one: string, many: string) =>
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 const EVERY = { 1: "hour", 24: "day", 168: "week" } as const;
+
+const OUTCOME: Record<string, string> = {
+  proposed: "It sent you a suggestion. Review it in your proposals.",
+  "waiting-for-owner":
+    "It is waiting for you to answer its last suggestion before sending another.",
+  "no-eligible-vault": "It suggested nothing. The reasons are below.",
+  "vault-status-unavailable":
+    "It suggested nothing because the vaults could not be checked on Sepolia.",
+  "not-accepted":
+    "It suggested nothing because a final check did not pass. It will try again.",
+};
+const VAULT_RESULT: Record<RuntimeVaultResult, string> = {
+  selected: "Suggested to you",
+  eligible: "Passed every check; another vault came first",
+  "vault-unavailable": "Its contracts could not be confirmed",
+  "deposits-closed": "Deposits are closed",
+  "price-unavailable": "No reliable price check for its asset",
+  "off-peg": "Its asset is trading away from the dollar",
+  "too-soon": "Suggested recently; your mandate sets the wait",
+  "recently-rejected": "You said no in the last 7 days",
+  "already-open": "You already have an open proposal for it",
+  "keeper-late": "Your last batch there is overdue",
+  "not-allowed": "Outside your mandate",
+};
 
 /** The owner's pause switch and standing limits for agent proposals. */
 export function OwnerControls() {
@@ -115,8 +146,8 @@ export function OwnerControls() {
         </h2>
         <p>
           {paused
-            ? "No agent can connect or send you proposals. When you resume, reconnect each agent with a new key or sign-in; the old ones stay cancelled."
-            : "Cancels every agent key and sign-in, and closes proposals waiting for you. Proposals you already approved and your deposits are not affected."}
+            ? "No agent can connect or send you proposals. When you resume, reconnect each agent with a new key or sign-in, and turn the PrigenFi agent back on if you want it."
+            : "Cancels every agent key and sign-in, turns off the PrigenFi agent, and closes proposals waiting for you. Proposals you already approved and your deposits are not affected."}
         </p>
         {paused ? (
           <button
@@ -284,6 +315,91 @@ export function OwnerControls() {
             >
               Set a mandate
             </button>
+          </>
+        )}
+      </article>
+      <article data-agent={data.runtime ? "on" : "off"}>
+        <h2>
+          <Bot size={20} aria-hidden="true" /> PrigenFi agent
+        </h2>
+        <p>
+          Checks the vaults in your mandate about every 15 minutes and suggests
+          a small deposit when one passes. It follows fixed rules, not an AI
+          model, and has no yield data. It cannot sign, move funds or see your
+          balances.
+        </p>
+        {data.runtime ? (
+          <>
+            <p>
+              <strong>On.</strong>{" "}
+              {data.mandateStatus !== "active"
+                ? "It is waiting: it only works while your mandate is active."
+                : data.runtime.lastRunAt
+                  ? `Last checked ${new Date(data.runtime.lastRunAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}. ${OUTCOME[data.runtime.lastOutcome ?? ""] ?? ""}`
+                  : "It has not run yet."}
+            </p>
+            {data.runtime.checks.length > 0 && (
+              <dl>
+                {data.runtime.checks.map((check) => (
+                  <div key={check.vaultId}>
+                    <dt>
+                      {data.vaults.find((vault) => vault.id === check.vaultId)
+                        ?.name ?? check.vaultId}
+                    </dt>
+                    <dd>{VAULT_RESULT[check.result] ?? "Not suggested"}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {data.runtime.lastOutcome === "proposed" && (
+              <p>
+                <Link href="/agents">Review its suggestion</Link>
+              </p>
+            )}
+            <button
+              type="button"
+              className="agent-account-secondary"
+              disabled={busy}
+              onClick={() =>
+                void send(
+                  { action: "stop-agent" },
+                  () => "The PrigenFi agent is off.",
+                )
+              }
+            >
+              Turn off
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="agent-account-primary"
+              disabled={
+                busy ||
+                paused ||
+                data.mandateStatus !== "active" ||
+                !rules?.allowedVaultIds.length
+              }
+              onClick={() =>
+                void send(
+                  { action: "start-agent" },
+                  () =>
+                    "The PrigenFi agent is on. Its suggestions arrive in your proposals.",
+                )
+              }
+            >
+              Turn on
+            </button>
+            {(paused ||
+              data.mandateStatus !== "active" ||
+              !rules?.allowedVaultIds.length) && (
+              <small>
+                {paused
+                  ? "Resume your agents first."
+                  : "Set an active mandate with at least one vault first."}
+              </small>
+            )}
           </>
         )}
       </article>

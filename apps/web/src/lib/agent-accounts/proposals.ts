@@ -28,7 +28,12 @@ import {
 import type { Address, Hex } from "viem";
 import { agentAccountsConfig } from "./config";
 import { agentDb } from "./db";
-import { agentsPaused, mandateFindings, ownerLock } from "./owner-controls";
+import {
+  agentsPaused,
+  builtInAgentReady,
+  mandateFindings,
+  ownerLock,
+} from "./owner-controls";
 import { checkProvenance, type ProvenanceRefusal } from "./identity-keys";
 
 /**
@@ -53,12 +58,15 @@ export type ProposalAgent = {
 };
 
 export const MAX_PENDING_PROPOSALS_PER_AGENT = 20;
+/** PrigenFi's own agent waits for the owner before suggesting anything else. */
+const MAX_PENDING_BUILT_IN = 1;
 const DEPOSIT_MARKET = "defi";
 
 type ProposalRow = {
   id: string;
   agent_id: string;
   agent_label: string;
+  agent_host: string;
   kind: ProposalKind;
   proposal: StrategyProposalDraft;
   policy: StoredPolicy;
@@ -73,7 +81,10 @@ type ProposalRow = {
 /** Columns the agent-facing queries select. */
 type AgentProposalRow = Omit<
   ProposalRow,
-  "agent_label" | "provenance_fingerprint" | "provenance_verified_at"
+  | "agent_label"
+  | "agent_host"
+  | "provenance_fingerprint"
+  | "provenance_verified_at"
 >;
 type DecisionRow = {
   actor: "agent" | "owner" | "system";
@@ -112,7 +123,11 @@ function ownerRecord(
     kind: row.kind,
     status: row.status,
     title: row.proposal.title,
-    agent: { id: row.agent_id, label: row.agent_label },
+    agent: {
+      id: row.agent_id,
+      label: row.agent_label,
+      builtIn: row.agent_host === "prigenfi",
+    },
     provenance:
       row.provenance_fingerprint && row.provenance_verified_at
         ? {
@@ -224,6 +239,7 @@ export type CreateProposalResult =
   | { status: "invalid"; evaluation: unknown }
   | { status: "scope_denied" }
   | { status: "paused" }
+  | { status: "agent_off" }
   | { status: "refused"; evaluation: unknown }
   | { status: "provenance_refused"; reason: ProvenanceRefusal }
   | { status: "conflict" }
@@ -245,6 +261,8 @@ export async function createAgentProposal(
   options: {
     vaultStatus?: ConfidentialVaultStatusForPolicy | null;
     nowSeconds?: number;
+    /** Set only by the server's own job, never from a request. */
+    builtIn?: boolean;
   } = {},
 ): Promise<CreateProposalResult> {
   const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
@@ -281,6 +299,8 @@ export async function createAgentProposal(
   return sql.begin(async (tx): Promise<CreateProposalResult> => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
     if (await agentsPaused(owner, tx)) return { status: "paused" };
+    if (options.builtIn && !(await builtInAgentReady(tx, owner, agent.agentId)))
+      return { status: "agent_off" };
     // Before anything else, including replays and the pending limit.
     const provenance = await checkProvenance(
       tx,
@@ -309,7 +329,10 @@ export async function createAgentProposal(
     const pending = await tx<{ count: number }[]>`
       SELECT count(*)::int AS count FROM prigenfi_strategy_proposals
       WHERE agent_id=${agent.agentId} AND status='pending' AND expires_at>now()`;
-    if (pending[0].count >= MAX_PENDING_PROPOSALS_PER_AGENT)
+    if (
+      pending[0].count >=
+      (options.builtIn ? MAX_PENDING_BUILT_IN : MAX_PENDING_PROPOSALS_PER_AGENT)
+    )
       return { status: "full" };
     const limits = await mandateFindings(tx, owner, draft, nowSeconds);
     if (limits.length)
@@ -444,7 +467,7 @@ export async function listAgentProposals(
 }
 
 const selectOwnerRows = `
-  SELECT p.id,p.agent_id,a.label AS agent_label,p.kind,p.proposal,p.policy,p.status,
+  SELECT p.id,p.agent_id,a.label AS agent_label,a.host AS agent_host,p.kind,p.proposal,p.policy,p.status,
     p.request_hash,p.created_at,p.expires_at,p.decided_at,
     k.fingerprint AS provenance_fingerprint,v.verified_at AS provenance_verified_at
   FROM prigenfi_strategy_proposals p JOIN prigenfi_research_agents a ON a.id=p.agent_id

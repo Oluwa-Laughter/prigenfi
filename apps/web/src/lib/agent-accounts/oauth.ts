@@ -185,7 +185,7 @@ export async function consentProfiles(owner: {
   >`SELECT id,label,host,allowed_networks,allowed_markets,expires_at
     FROM prigenfi_research_agents
     WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
-      AND revoked_at IS NULL AND expires_at>now()
+      AND host<>'prigenfi' AND revoked_at IS NULL AND expires_at>now()
     ORDER BY created_at DESC LIMIT 20`;
   return rows.map((row) => ({
     id: row.id,
@@ -219,6 +219,7 @@ export async function issueAuthorizationCode(
       now()+make_interval(secs=>${CODE_TTL_SECONDS})
     FROM prigenfi_research_agents a
     WHERE a.id=${agentId} AND a.owner_address=${auth.address}
+      AND a.host<>'prigenfi'
       AND a.chain_id=${auth.chainId} AND a.revoked_at IS NULL AND a.expires_at>now()
       AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
         WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)

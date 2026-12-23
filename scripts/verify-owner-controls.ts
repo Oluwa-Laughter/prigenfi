@@ -15,6 +15,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { createWalletClient, http } from "viem";
 import { foundry } from "viem/chains";
+import { ephemeralAgentIdentity } from "../tests/helpers/agent-identity";
 
 const base = process.env.AGENT_AUTH_TEST_URL;
 if (
@@ -370,14 +371,209 @@ const fresh = await issueKey(cookieA, agentA);
 assert.equal(fresh.status, 201);
 assert.equal(await mcpStatus(fresh.value.bearerToken as string), 200);
 
-// 8. The owner sees an append-only trail of their own changes.
+// 8. PrigenFi's own agent, run by the real job handler with labelled fixture
+// chain and market reads (neither is reachable from the test server).
+const { runPrigenfiAgent } =
+  await import("../apps/web/src/lib/jobs/prigenfi-agent");
+const { PEG_REFERENCE_TOKENS } =
+  await import("../packages/shared/src/runtime-agent");
+let networkReads = 0;
+let price = "1.0002";
+const agentDeps = {
+  sql,
+  now: () => new Date(),
+  vaultLiveCheck: async () => {
+    networkReads++;
+    return {
+      status: "consistent",
+      blockNumber: "1",
+      routerHasCode: true,
+      checkedAt: new Date().toISOString(),
+      results: vaults.map((v) => ({
+        id: v.id,
+        status: "consistent",
+        acceptsDeposits: true,
+      })),
+    } as never;
+  },
+  tokenMarkets: async (address: string) =>
+    ({
+      fetchedAt: new Date().toISOString(),
+      pairs: [
+        {
+          chain: "ethereum",
+          pairAddress: "0x3416cF6C708Da44DB2624D63ea0AAef7113527C6",
+          baseAddress: address,
+          priceUsd: price,
+          liquidityUsd: 5_000_000,
+        },
+      ],
+    }) as never,
+};
+const runAgent = (key = randomUUID()) => runPrigenfiAgent(agentDeps, key);
+const controlsOf = async (cookie: string) =>
+  (await api("/api/owner-controls", "GET", undefined, cookie)).value as {
+    runtime: {
+      lastOutcome: string;
+      checks: { vaultId: string; result: string }[];
+    } | null;
+  };
+const drafted = async (owner = ownerA) => sql<
+  { id: string; status: string; vault: string }[]
+>`
+  SELECT p.id,p.status,p.proposal->>'vaultId' AS vault
+  FROM prigenfi_strategy_proposals p
+  JOIN prigenfi_research_agents a ON a.id=p.agent_id
+  WHERE a.host='prigenfi' AND p.owner_address=${owner.address}
+    AND p.created_at>now()-interval '29 days' ORDER BY p.created_at DESC`;
+await sql`UPDATE prigenfi_strategy_proposals
+  SET created_at=created_at-interval '30 days',decided_at=decided_at-interval '30 days',
+    expires_at=expires_at-interval '29 days'
+  WHERE owner_address=${ownerA.address}`;
+
+// Nobody switched it on: no work and no network reads.
+await runAgent();
+assert.equal(networkReads, 0);
+assert.equal((await drafted()).length, 0);
+const start = () => control({ action: "start-agent" });
+assert.equal((await start()).value.error, "ACTIVE_MANDATE_REQUIRED");
+await setMandate({ allowedVaultIds: [] });
+assert.equal((await start()).value.error, "ACTIVE_MANDATE_REQUIRED");
+const pegged = vaults.filter(
+  (v) => (v.confidentialAsset.symbol ?? "") in PEG_REFERENCE_TOKENS,
+);
+await setMandate({ allowedVaultIds: [pegged[0].id, pegged[1].id] });
+assert.equal((await start()).status, 200);
+assert.equal((await start()).status, 200);
+
+// Its profile is internal: not listed, and no credential can be issued.
+const internal = (
+  await sql<{ id: string }[]>`
+    SELECT agent_id AS id FROM prigenfi_runtime_agents
+    WHERE owner_address=${ownerA.address}`
+)[0].id;
+const listedAgents = await api("/api/agents", "GET", undefined, cookieA);
+assert.ok(
+  (listedAgents.value.agents as { id: string }[]).every(
+    (a) => a.id !== internal,
+  ),
+);
+assert.equal((await issueKey(cookieA, internal)).status, 404);
+assert.equal(
+  (
+    await api(
+      `/api/agents/${internal}/identity-key`,
+      "PUT",
+      { publicKeyPem: ephemeralAgentIdentity().publicKeyPem },
+      cookieA,
+    )
+  ).status,
+  404,
+);
+
+// Off-peg asset: nothing suggested, and the owner sees why.
+price = "0.97";
+await runAgent();
+assert.equal((await drafted()).length, 0);
+assert.deepEqual(
+  (await controlsOf(cookieA)).runtime?.checks.map((c) => c.result),
+  ["off-peg", "off-peg"],
+);
+price = "1.0002";
+
+// Two workers at once, and a retried job: exactly one suggestion.
+const jobKey = randomUUID();
+await runPrigenfiAgent(
+  {
+    ...agentDeps,
+    // A whole other run finishes after this one saw nothing waiting, so this
+    // one would pick the second vault.
+    vaultLiveCheck: async () => {
+      await Promise.all([runAgent(jobKey), runAgent(), runAgent()]);
+      return agentDeps.vaultLiveCheck();
+    },
+  },
+  randomUUID(),
+);
+await runAgent(jobKey);
+let mine = await drafted();
+assert.equal(mine.length, 1);
+assert.equal(mine[0].status, "pending");
+assert.equal(
+  (await controlsOf(cookieA)).runtime?.lastOutcome,
+  "waiting-for-owner",
+);
+const shown = await api(
+  `/api/proposals/${mine[0].id}`,
+  "GET",
+  undefined,
+  cookieA,
+);
+assert.equal(
+  (shown.value.proposal as { agent: { builtIn: boolean } }).agent.builtIn,
+  true,
+);
+assert.equal((await drafted(ownerB)).length, 0);
+
+// Rejecting one vault moves on to the other, then it leaves the owner alone.
+const reject = (id: string) =>
+  decideOwnerProposal(ownerA, id, {
+    action: "reject",
+    idempotencyKey: randomUUID(),
+  });
+await reject(mine[0].id);
+await runAgent();
+mine = await drafted();
+assert.equal(mine.length, 2);
+assert.notEqual(mine[0].vault, mine[1].vault);
+await reject(mine[0].id);
+await runAgent();
+assert.equal((await drafted()).length, 2);
+const afterNo = (await controlsOf(cookieA)).runtime;
+assert.equal(afterNo?.lastOutcome, "no-eligible-vault");
+assert.ok(afterNo?.checks.every((c) => c.result === "recently-rejected"));
+
+// Pause switches it off, resume does not restart it, and a job already in
+// flight when the owner turns it off cannot write a proposal.
+await sql`UPDATE prigenfi_strategy_proposals
+  SET created_at=created_at-interval '30 days',decided_at=decided_at-interval '30 days'
+  WHERE owner_address=${ownerA.address}`;
+await control({ action: "pause" });
+assert.equal((await controlsOf(cookieA)).runtime, null);
+assert.equal((await start()).value.error, "AGENTS_PAUSED");
+await control({ action: "resume" });
+await runAgent();
+assert.equal((await drafted()).length, 0);
+await start();
+await runPrigenfiAgent(
+  {
+    ...agentDeps,
+    vaultLiveCheck: async () => {
+      await control({ action: "stop-agent" });
+      return agentDeps.vaultLiveCheck();
+    },
+  },
+  randomUUID(),
+);
+assert.equal((await drafted()).length, 0);
+await control({ action: "remove-mandate" });
+
+// 9. The owner sees an append-only trail of their own changes.
 const activity = await api("/api/activity", "GET", undefined, cookieA);
 const controls = (
   activity.value.items as { type: string; action: string }[]
 ).filter((item) => item.type === "control");
 assert.deepEqual(
-  controls.slice(0, 4).map((item) => item.action),
-  ["resumed", "paused", "mandate-removed", "mandate-set"],
+  controls.slice(0, 7).map((item) => item.action),
+  [
+    "mandate-removed",
+    "agent-stopped",
+    "agent-started",
+    "resumed",
+    "paused",
+    "agent-stopped",
+    "agent-started",
+  ],
 );
 await assert.rejects(
   sql`DELETE FROM prigenfi_owner_control_events`,
@@ -385,5 +581,5 @@ await assert.rejects(
 );
 await sql.end();
 process.stdout.write(
-  "Owner controls verified: mandate limits, expiry, two-owner isolation, pause under concurrency, no revival on resume, append-only trail.\n",
+  "Owner controls verified: mandate limits, expiry, two-owner isolation, pause under concurrency, no revival on resume, the PrigenFi agent, append-only trail.\n",
 );

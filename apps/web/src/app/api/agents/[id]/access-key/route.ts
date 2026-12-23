@@ -46,6 +46,7 @@ export async function POST(req: Request, context: Context) {
       const profile = await tx<{ expires_at: Date }[]>`
         SELECT expires_at FROM prigenfi_research_agents WHERE id=${id}
           AND owner_address=${owner.address} AND chain_id=${owner.chainId}
+          AND host<>'prigenfi'
           AND revoked_at IS NULL AND expires_at>now() FOR UPDATE`;
       if (!profile.length) return "PROFILE_NOT_AVAILABLE" as const;
       const recent = await tx<{ count: number }[]>`

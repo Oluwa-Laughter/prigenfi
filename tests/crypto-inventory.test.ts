@@ -52,6 +52,7 @@ describe("cryptographic inventory", () => {
     const sharedPrimitiveFiles = new Set([
       "apps/web/src/app/api/agents/[id]/access-key/route.ts", // session-token
       "apps/web/src/lib/agent-accounts/mcp.ts", // session-token
+      "apps/web/src/lib/jobs/prigenfi-agent.ts", // proposal-request-hash
       "packages/shared/src/crypto-inventory.ts",
     ]);
     const inventoried = new Set(

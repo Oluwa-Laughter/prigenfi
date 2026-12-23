@@ -97,11 +97,19 @@ export async function markNotificationsRead(
   return rows.length;
 }
 
+type OwnerControlAction =
+  | "paused"
+  | "resumed"
+  | "mandate-set"
+  | "mandate-removed"
+  | "agent-started"
+  | "agent-stopped";
+
 export type ActivityItem =
   | {
       type: "control";
       at: string;
-      action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+      action: OwnerControlAction;
     }
   | {
       type: "decision";
@@ -185,7 +193,7 @@ export async function ownerActivity(
       ORDER BY e.created_at DESC,e.id DESC LIMIT 100`,
     sql<
       {
-        action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+        action: OwnerControlAction;
         created_at: Date;
       }[]
     >`

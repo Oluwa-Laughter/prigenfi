@@ -23,7 +23,7 @@ type Proposal = {
   kind: "research-only" | "confidential-vault-deposit";
   status: "pending" | "approved" | "rejected" | "expired" | "withdrawn";
   title: string;
-  agent: { id: string; label: string };
+  agent: { id: string; label: string; builtIn: boolean };
   provenance: {
     algorithm: string;
     fingerprint: string;
@@ -413,11 +413,17 @@ export function ProposalsInbox() {
               </p>
               <p
                 className="proposals-provenance"
-                data-signed={selected.provenance ? "true" : "false"}
+                data-signed={
+                  selected.provenance || selected.agent.builtIn
+                    ? "true"
+                    : "false"
+                }
               >
-                {selected.provenance
-                  ? `Signed by your agent. PrigenFi verified its post-quantum signature (${selected.provenance.algorithm}, key ${selected.provenance.fingerprint.slice(0, 16)}…).`
-                  : "Not signed. Anyone holding this agent's access key could have sent it. Add the agent's key in its profile to require signatures."}
+                {selected.agent.builtIn
+                  ? "Drafted by PrigenFi's own agent, inside your mandate. It follows fixed rules and cannot sign or move funds."
+                  : selected.provenance
+                    ? `Signed by your agent. PrigenFi verified its post-quantum signature (${selected.provenance.algorithm}, key ${selected.provenance.fingerprint.slice(0, 16)}…).`
+                    : "Not signed. Anyone holding this agent's access key could have sent it. Add the agent's key in its profile to require signatures."}
               </p>
               <h4>Why the agent suggests it</h4>
               <p>{selected.proposal.rationale}</p>

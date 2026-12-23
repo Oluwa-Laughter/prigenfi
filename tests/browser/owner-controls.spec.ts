@@ -155,6 +155,11 @@ test.describe("signed-in owner controls", () => {
       const mandate = controls.locator("[data-mandate]");
       await expect(mandate).toHaveAttribute("data-mandate", "not-set");
 
+      await expect(
+        controls
+          .locator("[data-agent]")
+          .getByRole("button", { name: "Turn on" }),
+      ).toBeDisabled();
       await mandate.getByRole("button", { name: "Set a mandate" }).click();
       await expect(mandate).toContainText("agents may only send research");
       await mandate.getByLabel(/Steakhouse Confidential Prime USDC/).check();
@@ -169,6 +174,36 @@ test.describe("signed-in owner controls", () => {
       await expect(mandate).toContainText("Steakhouse Confidential Prime USDC");
       await expect(mandate).toContainText("At most once a week");
       await expectNoOverflow(page, `mandate at ${width}px`);
+
+      const agent = controls.locator("[data-agent]");
+      await agent.getByRole("button", { name: "Turn on" }).click();
+      await expect(agent).toHaveAttribute("data-agent", "on");
+      await expect(agent).toContainText("It has not run yet.");
+      // Layout of a finished run; only the display is simulated here. The real
+      // job is covered by pnpm test:owner-controls.
+      await page.route("**/api/owner-controls", async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const response = await route.fetch();
+        const body = await response.json();
+        const results = ["selected", "too-soon", "off-peg", "keeper-late"];
+        body.runtime = {
+          startedAt: new Date().toISOString(),
+          lastRunAt: new Date().toISOString(),
+          lastOutcome: "no-eligible-vault",
+          checks: results.map((result, i) => ({
+            vaultId: body.vaults[i].id,
+            result,
+          })),
+        };
+        await route.fulfill({ response, json: body });
+      });
+      await page.reload();
+      await page.locator(".ws-wallet-button").first().click();
+      await expect(agent).toContainText("Suggested recently");
+      await expectNoOverflow(page, `agent results at ${width}px`);
+      await page.unroute("**/api/owner-controls");
+      await page.reload();
+      await page.locator(".ws-wallet-button").first().click();
 
       await controls.getByRole("button", { name: "Pause all agents" }).click();
       await controls.getByRole("button", { name: "Cancel" }).click();
@@ -197,6 +232,8 @@ test.describe("signed-in owner controls", () => {
       await page.getByRole("link", { name: "Resume in settings" }).click();
       await controls.getByRole("button", { name: "Resume agents" }).click();
       await expect(controls.getByRole("status")).toContainText("Resumed.");
+      // Resuming does not switch PrigenFi's own agent back on.
+      await expect(agent).toHaveAttribute("data-agent", "off");
       await mandate.getByRole("button", { name: "Remove mandate" }).click();
       await expect(mandate).toHaveAttribute("data-mandate", "not-set");
       expect(

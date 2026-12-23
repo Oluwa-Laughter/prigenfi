@@ -27,7 +27,7 @@ export async function registerIdentityKey(
     const profile = await tx`
       SELECT 1 FROM prigenfi_research_agents WHERE id=${agentId}
         AND owner_address=${owner.address} AND chain_id=${owner.chainId}
-        AND revoked_at IS NULL AND expires_at>now()`;
+        AND host<>'prigenfi' AND revoked_at IS NULL AND expires_at>now()`;
     if (!profile.length) return null;
     await tx`UPDATE prigenfi_agent_identity_keys SET revoked_at=now()
       WHERE agent_id=${agentId} AND revoked_at IS NULL`;
