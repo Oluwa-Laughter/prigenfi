@@ -48,6 +48,7 @@ const pairSchema = z
     pairAddress: z.string(),
     baseToken: tokenSchema,
     quoteToken: tokenSchema,
+    priceNative: z.string().nullish(),
     priceUsd: z.string().nullish(),
     priceChange: z.object({ h24: z.number().optional() }).nullish(),
     pairCreatedAt: z.number().optional().nullable(),
@@ -66,6 +67,8 @@ export type MarketPair = {
   baseName: string;
   dex: string;
   priceUsd: string | null;
+  /** Quote tokens per base token; absent when the provider omits it. */
+  priceNative?: string;
   change24h: number | null;
   liquidityUsd: number | null;
   volume24hUsd: number | null;
@@ -191,6 +194,9 @@ function extractPairs(
       baseName: cleanProviderName(pair.baseToken.name, 55),
       dex: cleanProviderLabel(pair.dexId, 30),
       priceUsd: validPrice(pair.priceUsd),
+      ...(validPrice(pair.priceNative)
+        ? { priceNative: validPrice(pair.priceNative) as string }
+        : {}),
       change24h:
         change !== undefined && Number.isFinite(change) ? change : null,
       liquidityUsd: finiteNonnegative(pair.liquidity?.usd),
@@ -203,7 +209,9 @@ function extractPairs(
           ? pair.pairCreatedAt
           : null,
     });
-    if (output.length === 24) break;
+    // The provider returns at most 30 pools for one token, in no useful order;
+    // keep them all so the deepest pool is never dropped.
+    if (output.length === (requiredTokenAddress ? 30 : 24)) break;
   }
   return output;
 }

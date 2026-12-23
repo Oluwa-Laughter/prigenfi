@@ -7,9 +7,8 @@ import {
 import type { MarketFeed } from "@prigenfi/shared/market-research";
 import type { MandateRules } from "@prigenfi/shared/owner-mandate";
 import {
-  PEG_REFERENCE_TOKENS,
-  type PegReference,
-  pegReference,
+  PEG_FEED_TOKEN,
+  pegReferences,
   planRuntimeProposal,
   type RuntimeVaultHistory,
 } from "@prigenfi/shared/runtime-agent";
@@ -83,12 +82,11 @@ export async function runPrigenfiAgent(deps: RuntimeDeps, jobKey: string) {
     for (const owner of ready) await save(owner, "vault-status-unavailable");
     return `unavailable:${live.reason}`;
   }
-  const pegs: Record<string, PegReference | null> = {};
-  for (const [asset, token] of Object.entries(PEG_REFERENCE_TOKENS))
-    pegs[asset] = await deps
-      .tokenMarkets(token.address)
-      .then((feed) => pegReference(token, feed))
-      .catch(() => null);
+  // No reading means no suggestion; it is never replaced by a guess.
+  const pegs = await deps
+    .tokenMarkets(PEG_FEED_TOKEN)
+    .then(pegReferences)
+    .catch(() => ({}));
 
   let proposed = 0;
   for (const owner of ready) {

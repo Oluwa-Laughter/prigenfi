@@ -6,8 +6,7 @@ import {
 } from "../packages/shared/src/confidential-vault-status";
 import type { MarketFeed } from "../packages/shared/src/market-research";
 import {
-  PEG_REFERENCE_TOKENS,
-  pegReference,
+  pegReferences,
   planRuntimeProposal,
   type RuntimeVaultHistory,
 } from "../packages/shared/src/runtime-agent";
@@ -208,38 +207,58 @@ describe("PrigenFi agent plan", () => {
   });
 });
 
-describe("peg reference", () => {
-  const token = PEG_REFERENCE_TOKENS.cUSDCMock;
-  const pair = {
+describe("peg references", () => {
+  // Shape and prices as observed on DEX Screener on 2026-12-23.
+  const pool = {
     chain: "ethereum",
     pairAddress: "0x3416cF6C708Da44DB2624D63ea0AAef7113527C6",
-    baseAddress: token.address.toLowerCase(),
-    priceUsd: "0.9985",
-    liquidityUsd: 5_000_000,
+    baseAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    quoteAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7",
+    priceUsd: "1.00081",
+    priceNative: "1.0008193",
+    liquidityUsd: 136_673_170,
   };
-  const feed = (pairs: object[]) =>
-    ({ fetchedAt: iso(now), pairs }) as unknown as MarketFeed;
+  const read = (...pairs: object[]) =>
+    pegReferences({ fetchedAt: iso(now), pairs } as unknown as MarketFeed);
 
-  it("reads the deepest pool where the token itself is priced", () => {
-    expect(
-      pegReference(
-        token,
-        feed([
-          { ...pair, liquidityUsd: 2_000_000, priceUsd: "0.5" },
-          pair,
-          { ...pair, baseAddress: `0x${"1".repeat(40)}`, liquidityUsd: 9e9 },
-        ]),
-      ),
-    ).toMatchObject({ symbol: "USDC", deviationBps: 15 });
+  it("reads both coins from the deepest USDC/USDT pool", () => {
+    const readings = read(
+      { ...pool, liquidityUsd: 2_000_000, priceUsd: "0.5" },
+      pool,
+      { ...pool, quoteAddress: `0x${"1".repeat(40)}`, liquidityUsd: 9e9 },
+    );
+    expect(readings.cUSDCMock).toMatchObject({
+      symbol: "USDC",
+      deviationBps: 8,
+    });
+    expect(readings.cUSDTMock).toMatchObject({
+      symbol: "USDT",
+      deviationBps: 8,
+    });
   });
 
-  it("gives no reading for thin, unpriced or foreign pools", () => {
-    for (const bad of [
-      { ...pair, liquidityUsd: 999_999 },
-      { ...pair, liquidityUsd: null },
-      { ...pair, priceUsd: null },
-      { ...pair, chain: "base" },
+  it("stops both coins when either one slips", () => {
+    for (const change of [
+      // USDT at $0.95 while USDC holds: the dollar price alone looks fine.
+      { priceUsd: "1.0", priceNative: "1.0526" },
+      // USDC at $0.95 while USDT holds.
+      { priceUsd: "0.95", priceNative: "0.95" },
+      // Both at $0.95: the exchange rate alone looks fine.
+      { priceUsd: "0.95", priceNative: "1.0" },
     ])
-      expect(pegReference(token, feed([bad]))).toBeNull();
+      for (const reading of Object.values(read({ ...pool, ...change })))
+        expect(reading.deviationBps).toBeGreaterThan(400);
+  });
+
+  it("gives no reading for thin, unpriced, reversed or foreign pools", () => {
+    for (const bad of [
+      { liquidityUsd: 999_999 },
+      { liquidityUsd: null },
+      { priceUsd: null },
+      { priceNative: undefined },
+      { chain: "base" },
+      { baseAddress: pool.quoteAddress, quoteAddress: pool.baseAddress },
+    ])
+      expect(read({ ...pool, ...bad })).toEqual({});
   });
 });

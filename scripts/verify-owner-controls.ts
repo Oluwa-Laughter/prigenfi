@@ -375,8 +375,6 @@ assert.equal(await mcpStatus(fresh.value.bearerToken as string), 200);
 // chain and market reads (neither is reachable from the test server).
 const { runPrigenfiAgent } =
   await import("../apps/web/src/lib/jobs/prigenfi-agent");
-const { PEG_REFERENCE_TOKENS } =
-  await import("../packages/shared/src/runtime-agent");
 let networkReads = 0;
 let price = "1.0002";
 const agentDeps = {
@@ -404,7 +402,9 @@ const agentDeps = {
           chain: "ethereum",
           pairAddress: "0x3416cF6C708Da44DB2624D63ea0AAef7113527C6",
           baseAddress: address,
+          quoteAddress: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
           priceUsd: price,
+          priceNative: price,
           liquidityUsd: 5_000_000,
         },
       ],
@@ -439,9 +439,12 @@ const start = () => control({ action: "start-agent" });
 assert.equal((await start()).value.error, "ACTIVE_MANDATE_REQUIRED");
 await setMandate({ allowedVaultIds: [] });
 assert.equal((await start()).value.error, "ACTIVE_MANDATE_REQUIRED");
-const pegged = vaults.filter(
-  (v) => (v.confidentialAsset.symbol ?? "") in PEG_REFERENCE_TOKENS,
-);
+// One vault per coin, so both price readings are exercised.
+const pegged = ["cUSDCMock", "cUSDTMock"].map((symbol) => {
+  const vault = vaults.find((v) => v.confidentialAsset.symbol === symbol);
+  assert.ok(vault);
+  return vault;
+});
 await setMandate({ allowedVaultIds: [pegged[0].id, pegged[1].id] });
 assert.equal((await start()).status, 200);
 assert.equal((await start()).status, 200);

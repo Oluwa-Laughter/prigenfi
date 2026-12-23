@@ -21,20 +21,11 @@ export const PEG_MAX_DEVIATION_BPS = 100;
 /** Thin pools give unreliable prices; below this there is no reference. */
 export const PEG_MIN_LIQUIDITY_USD = 1_000_000;
 
-/** Ethereum mainnet tokens the Sepolia test assets stand for. */
-export const PEG_REFERENCE_TOKENS: Record<
-  string,
-  { symbol: string; address: string }
-> = {
-  cUSDCMock: {
-    symbol: "USDC",
-    address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-  },
-  cUSDTMock: {
-    symbol: "USDT",
-    address: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
-  },
-};
+/** Ethereum mainnet coins the Sepolia test assets stand for. */
+const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+/** One request covers both coins: the pools of this token. */
+export const PEG_FEED_TOKEN = USDC;
 
 export type PegReference = {
   symbol: string;
@@ -43,26 +34,41 @@ export type PegReference = {
   observedAt: string;
 };
 
-/** Dollar-peg reading from the deepest pool, or null when none is reliable. */
-export function pegReference(
-  token: { symbol: string; address: string },
-  feed: MarketFeed,
-): PegReference | null {
-  const deepest = feed.pairs
+const bps = (value: number) => Math.round(Math.abs(value - 1) * 10_000);
+
+/**
+ * Peg readings for USDC and USDT from the deepest USDC/USDT pool in the feed,
+ * keyed by confidential asset. The feed holds only pools with a standard
+ * 20-byte address, so larger Curve or Uniswap v4 pools can be missing. Each coin must be near one dollar AND near the other
+ * coin, so either one slipping stops suggestions for both. Empty when there
+ * is no deep, fully priced pool.
+ */
+export function pegReferences(feed: MarketFeed): Record<string, PegReference> {
+  const is = (address: string, token: string) =>
+    address.toLowerCase() === token.toLowerCase();
+  const pool = feed.pairs
     .filter(
       (pair) =>
         pair.chain === "ethereum" &&
-        pair.baseAddress.toLowerCase() === token.address.toLowerCase() &&
+        is(pair.baseAddress, USDC) &&
+        is(pair.quoteAddress, USDT) &&
         (pair.liquidityUsd ?? 0) >= PEG_MIN_LIQUIDITY_USD &&
-        Number(pair.priceUsd) > 0,
+        Number(pair.priceUsd) > 0 &&
+        Number(pair.priceNative) > 0,
     )
     .sort((a, b) => (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0))[0];
-  if (!deepest) return null;
-  return {
-    symbol: token.symbol,
-    deviationBps: Math.round(Math.abs(Number(deepest.priceUsd) - 1) * 10_000),
-    pairAddress: deepest.pairAddress,
+  if (!pool) return {};
+  const usdcUsd = Number(pool.priceUsd);
+  const rate = Number(pool.priceNative);
+  const reading = (symbol: string, usd: number): PegReference => ({
+    symbol,
+    deviationBps: Math.max(bps(usd), bps(rate)),
+    pairAddress: pool.pairAddress,
     observedAt: feed.fetchedAt,
+  });
+  return {
+    cUSDCMock: reading("USDC", usdcUsd),
+    cUSDTMock: reading("USDT", usdcUsd / rate),
   };
 }
 
@@ -93,7 +99,7 @@ export function planRuntimeProposal(input: {
   catalog: ConfidentialVaultCatalog;
   live: ConfidentialVaultLiveCheck;
   /** Peg readings by confidential asset symbol; missing means unavailable. */
-  pegs: Record<string, PegReference | null>;
+  pegs: Record<string, PegReference>;
   history: Record<string, RuntimeVaultHistory>;
 }): {
   checks: { vaultId: string; result: RuntimeVaultResult }[];
@@ -138,7 +144,7 @@ export function planRuntimeProposal(input: {
             source: "DEX Screener",
             url: `https://dexscreener.com/ethereum/${peg?.pairAddress ?? ""}`,
             observedAt: peg?.observedAt ?? "",
-            summary: `The deepest Ethereum pool for ${peg?.symbol} is within ${((peg?.deviationBps ?? 0) / 100).toFixed(2)}% of the dollar peg.`,
+            summary: `In a deep USDC/USDT pool on Ethereum, ${peg?.symbol} is within ${((peg?.deviationBps ?? 0) / 100).toFixed(2)}% of its dollar peg.`,
           },
         ],
         expiresAt: Math.min(
