@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 80" width="260" height="80" role="img" aria-label="PrigenFi">
+  <title>PrigenFi</title>
+  <g transform="translate(8 14)">
+    <rect width="52" height="52" rx="13" fill="#211d40"/>
+    <g fill="#b8a5ff" transform="translate(12 9) skewY(-14) scale(0.8125)">
+      <rect x="0" y="0" width="9" height="37" rx="2.6"/>
+      <rect x="13" y="8" width="9" height="29" rx="2.6"/>
+      <rect x="26" y="16" width="9" height="21" rx="2.6"/>
+    </g>
+  </g>
+  <text x="76" y="54" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="-2.4" fill="#ffffff">Prigen<tspan fill="#b8a5ff">Fi</tspan></text>
+</svg>

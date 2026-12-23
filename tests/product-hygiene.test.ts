@@ -50,7 +50,7 @@ describe("user-first product and low-data browser policy", () => {
       .trim();
     expect(offenders).toBe("");
     expect(readFileSync("README.md", "utf8")).toContain(
-      "The consumer UI never requests contract deployments",
+      "The PrigenFi app never asks you to deploy a contract.",
     );
   });
 });
