@@ -355,6 +355,86 @@ When everything is merged or recorded, give me:
 - a proposed Master D for builds 5 (agent runtime and mandate), 7 (public testnet preview) and 8 (mainnet readiness).
 ```
 
+### Master D — live in-app run, agent runtime, public testnet preview, mainnet preparation (2026-12-23)
+
+Source of truth: `docs/PRODUCT_GAP_MAP.md`.
+
+Before you start:
+
+- Import your **test-only** wallet into a browser wallet profile used only for PrigenFi testing.
+- Load the root `.env` and `apps/web/.env.local`, without any private key.
+- Start Docker.
+- Run `claude` from the repository root.
+
+```text
+<Guardrails above>
+Execute "Master D" against docs/PRODUCT_GAP_MAP.md.
+
+Before starting:
+- Read AGENTS.md, CLAUDE.md, docs/PRODUCT_GAP_MAP.md, docs/NEXT_STEPS.md, the newest BUILD_STATUS section and `git log --oneline -20`.
+- Skip anything already recorded as done on main.
+
+Same per-build checks, doc updates, commit/push and STOP rules as Master C.
+- Commits are plain conventional commits with no AI attribution, co-author or session lines.
+- No private keys anywhere; I sign in my browser wallet.
+- Never deploy, create cloud resources or change DNS without my explicit "yes" to that exact action in this session.
+
+=== Subagent D5 (launch FIRST, background, own worktree, branch track/agent-runtime; same subagent rules as Master C) ===
+Build 5, agent runtime and owner mandate (no execution authority):
+
+1. Owner mandate (migration 0011):
+- allowed vault ids from the catalog;
+- maximum sizing hint (small or medium);
+- research cadence;
+- risk limits (vault paused or keeper late means no proposal);
+- expiry.
+
+Plus API, a /settings UI, and `owner_mandate_get` returning real data.
+
+2. Global kill switch: one action that pauses all agents, revokes active agent keys and OAuth grants, and expires pending proposals. Audit trail and tests.
+
+3. PrigenFi-run agent loop as durable jobs on the Build 3 runner:
+- scheduled research with DEX Screener plus live vault status;
+- drafts `confidential-vault-deposit` or `research-only` proposals ONLY inside the mandate, through the same policy evaluation as MCP proposals;
+- one proposal per vault per cadence window;
+- every proposal says it was drafted by the PrigenFi runtime.
+
+The runtime uses deterministic, rule-based research scoring. If an LLM is ever added it is a separate, reviewed change; none in this build. No signing, no calldata, executionAllowed false.
+
+4. Tests: mandate enforcement, kill switch, idempotency, two-owner isolation, browser views.
+
+=== This session ===
+D0, first live in-app Sepolia run (I sign in the browser):
+- Start the app against Sepolia.
+- Walk me through /vaults: deposit a small amount into Steakhouse Confidential Prime USDC from an approved proposal, follow the batch to finalized, claim, then redeem.
+- Verify each receipt read-only. Confirm the proposal evidence attached automatically and the notifications fired.
+- Record hashes, blocks, batch ids and states only.
+
+D7, public testnet preview (ask me before every cloud action):
+1. Prepare everything without creating resources:
+- a deployment checklist for the Vercel project (apps/web plus services/api per vercel.json) and a managed Postgres with TLS (Neon or similar);
+- the server env list from .env.example;
+- the migration 0001–0011 runbook with backup and restore;
+- cron for the job runner;
+- the hosted MCP and OAuth flags left OFF by default.
+2. Add observability: structured logs, an error-reporting hook behind an env var (off when unset), a health/readiness endpoint covering DB, RPC and the job queue, and alert rules documented.
+3. Add legal and disclosure pages: terms, privacy, risk disclosures (testnet, curator yield, keeper dependency, shielding reveals a maximum). Mark them DRAFT for my lawyer's review.
+4. Only after I say yes to each: create the database, the project and env, run the migrations, deploy the preview, then run pnpm env:check and the browser suite against the preview URL.
+
+D8, mainnet preparation (no mainnet transactions):
+- A chain config gate: mainnet stays disabled unless an explicit, reviewed flag is set.
+- A pinned mainnet subset of the Zama registry for vaults, with hash checks.
+- A read-only vault yield/TVL source with timestamps and attribution (Morpho API or on-chain ERC-4626 rate history), never invented.
+- A security-review package for an external auditor: scope, threat models, the contracts list and test evidence.
+- A launch checklist in docs/LAUNCH_CHECKLIST.md.
+
+When done, give me:
+- a table of D0, D5, D7 and D8;
+- the commit hashes and tx hashes;
+- the preview URL if I approved the deploy;
+- the remaining owner actions before mainnet.
+```
+
 The individual prompts below remain available for re-running one phase on its own.
 
 ---
