@@ -8,6 +8,7 @@ import {
   WalletCards,
   Bookmark,
 } from "lucide-react";
+import { OwnerControls } from "@/components/workspace/owner-controls";
 export const metadata = { title: "Safety & Settings" };
 export default function SettingsPage() {
   return (
@@ -22,6 +23,7 @@ export default function SettingsPage() {
           </p>
         </div>
       </div>
+      <OwnerControls />
       <div className="settings-list">
         <div>
           <span className="ws-guidance-icon lilac">
@@ -46,13 +48,13 @@ export default function SettingsPage() {
           <div>
             <h2>Manage agent permissions</h2>
             <p>
-              Agent spending limits, session expiry and revocation will be
-              enforced independently of what an AI agent requests. Private
-              trading permissions are not yet available.
+              Choose what each agent may research, issue or cancel its access,
+              and require its proposals to be signed. No agent can spend: that
+              permission does not exist yet.
             </p>
           </div>
           <Link href="/agents">
-            Review agent instructions <ArrowUpRight size={16} />
+            Manage your agents <ArrowUpRight size={16} />
           </Link>
         </div>
         <div>

@@ -336,7 +336,10 @@ export function AgentAccounts() {
       ) : null}
       {error && (
         <p className="agent-account-error" role="alert">
-          {error.replaceAll("_", " ")}. No transaction was submitted.
+          {error === "AGENTS_PAUSED"
+            ? "All your agents are paused. Resume them in Settings first"
+            : error.replaceAll("_", " ")}
+          . No transaction was submitted.
         </p>
       )}
       {service === "available" && walletMatches && (

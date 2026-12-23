@@ -11,7 +11,7 @@ A proposal is a request for the wallet owner's agreement. It is not an order, a 
 
 1. Call `research_scope_get`. The proposal must fit the profile: a `research-only` proposal names one market the profile allows; a `confidential-vault-deposit` proposal needs the profile's `defi` market.
 2. Do the research first with the scoped tools. Every claim in the proposal needs a source you actually read, with its https URL and the time you observed it. Never cite a source you did not open, and never back-date an observation.
-3. Call `owner_mandate_get`. While it reports `unavailable`, there are no owner-set limits to rely on: keep proposals small, specific and easy to reject.
+3. Call `owner_mandate_get`. `active`: stay inside every limit it lists. `expired`: do not propose deposits; tell the owner it needs renewing. `not-set`: the owner set no limits, so keep proposals small, specific and easy to reject. Research-only proposals are not limited by a mandate. A mandate is never a budget or permission to act.
 
 ## The two kinds
 
@@ -32,7 +32,8 @@ A proposal is a request for the wallet owner's agreement. It is not an order, a 
 1. Call `agent_strategy_propose` with a fresh UUID `idempotencyKey`. On a network error, retry with the **same** key and the **same** proposal; the server returns the existing proposal instead of a duplicate. A different proposal under a reused key is refused as a conflict.
 2. If the result is a policy refusal, report the findings to the owner and stop. Do not reword a proposal to get around a finding.
 3. If the result is `SIGNATURE_REQUIRED` or `SIGNATURE_INVALID`, the owner requires proposals signed by this agent's own key. Follow the `prigenfi-quantum-safe-agent` skill. Never look for a way around it.
-4. A profile can have at most twenty pending proposals. Do not flood the owner's inbox.
+4. `MANDATE_*` findings mean the proposal is outside the owner's limits. Do not split, resize or retry it to fit; report the finding.
+5. A profile can have at most twenty pending proposals. Do not flood the owner's inbox.
 
 ## Following up
 

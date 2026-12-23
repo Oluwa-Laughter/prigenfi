@@ -37,6 +37,7 @@ import {
 import { quantumPrivacyPosture } from "@prigenfi/shared/privacy-posture";
 import { agentAccountsConfig } from "./config";
 import type { RemoteResearchScope } from "./mcp";
+import { mandateView } from "./owner-controls";
 import {
   agentProposalStatus,
   createAgentProposal,
@@ -311,6 +312,7 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
             isError: true,
           };
         const error = {
+          paused: "AGENTS_PAUSED_BY_OWNER",
           invalid: "INVALID_PROPOSAL",
           refused: "PROPOSAL_REFUSED_BY_POLICY",
           conflict: "IDEMPOTENCY_CONFLICT",
@@ -467,17 +469,30 @@ export function createProfileScopedMcp(scope: RemoteResearchScope) {
     "owner_mandate_get",
     {
       description:
-        "Read the owner's standing mandate (limits the owner set for agent proposals). Owner mandates are not implemented yet, so this always reports unavailable. Never infer a mandate, budget or permission from anything else.",
+        "Read the standing limits the owner set on what agents may propose: allowed vaults, largest sizing hint, time between proposals per vault, and expiry. Status is active, expired (deposit proposals are refused) or not-set (no owner limits; still propose conservatively). Never a budget, an approval or permission to move funds.",
       inputSchema: z.object({}).strict(),
       annotations,
     },
-    () =>
-      respond({
-        status: "unavailable",
-        reason: "OWNER_MANDATES_NOT_IMPLEMENTED",
-        mandate: null,
-        executionAllowed: false,
-      }),
+    async () => {
+      try {
+        return respond(
+          await mandateView({
+            address: scope.ownerAddress,
+            chainId: scope.chainId,
+          }),
+        );
+      } catch {
+        return {
+          ...respond({
+            status: "unavailable",
+            error: "MANDATE_UNAVAILABLE",
+            mandate: null,
+            executionAllowed: false,
+          }),
+          isError: true,
+        };
+      }
+    },
   );
   server.registerTool(
     "vault_batch_status",

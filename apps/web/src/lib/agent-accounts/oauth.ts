@@ -220,6 +220,8 @@ export async function issueAuthorizationCode(
     FROM prigenfi_research_agents a
     WHERE a.id=${agentId} AND a.owner_address=${auth.address}
       AND a.chain_id=${auth.chainId} AND a.revoked_at IS NULL AND a.expires_at>now()
+      AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
+        WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)
     RETURNING code_hash`;
   return rows.length ? code : null;
 }
@@ -351,6 +353,8 @@ async function exchangeCode(form: URLSearchParams): Promise<TokenResult> {
       FROM prigenfi_research_agents a
       WHERE a.id=${row.agent_id} AND a.owner_address=${row.owner_address}
         AND a.chain_id=${row.chain_id} AND a.revoked_at IS NULL AND a.expires_at>now()
+        AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
+        WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)
       RETURNING id,client_id,agent_id,owner_address,chain_id,auth_kind,
         auth_session_hash,resource,scope,expires_at`;
     if (!grants.length) return oauthError("invalid_grant");
@@ -389,7 +393,9 @@ async function refreshGrant(form: URLSearchParams): Promise<TokenResult> {
       g.auth_session_hash,g.resource,g.scope,g.expires_at
     FROM prigenfi_oauth_grants g JOIN prigenfi_research_agents a ON a.id=g.agent_id
     WHERE g.id=${rotated[0].grant_id} AND g.revoked_at IS NULL AND g.expires_at>now()
-      AND a.revoked_at IS NULL AND a.expires_at>now() AND a.chain_id=${cfg.chainId}`;
+      AND a.revoked_at IS NULL AND a.expires_at>now() AND a.chain_id=${cfg.chainId}
+      AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
+        WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)`;
   const grant = grants[0];
   if (!grant) return oauthError("invalid_grant");
   if (grant.client_id !== clientId) {
@@ -467,7 +473,10 @@ export async function authorizeOAuthAccess(
       AND t.expires_at>now() AND g.revoked_at IS NULL AND g.expires_at>now()
       AND a.revoked_at IS NULL AND a.expires_at>now()
       AND a.chain_id=${cfg.chainId} AND g.chain_id=${cfg.chainId}
-      AND a.owner_address=g.owner_address LIMIT 1`;
+      AND a.owner_address=g.owner_address
+      AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
+        WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)
+      LIMIT 1`;
   const grant = found[0];
   // Audience binding (RFC 8707): a token for any other resource is rejected.
   if (!grant || grant.resource !== audience) return null;

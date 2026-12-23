@@ -45,7 +45,10 @@ export async function authorizeRemoteMcp(
     FROM prigenfi_agent_mcp_keys k JOIN prigenfi_research_agents a ON k.agent_id=a.id
     WHERE k.token_hash=${sha256(bearer)} AND k.revoked_at IS NULL
       AND k.expires_at>now() AND a.revoked_at IS NULL AND a.expires_at>now()
-      AND a.chain_id=${config.chainId} LIMIT 1`;
+      AND a.chain_id=${config.chainId}
+      AND NOT EXISTS (SELECT 1 FROM prigenfi_owner_pauses s
+        WHERE s.owner_address=a.owner_address AND s.chain_id=a.chain_id)
+      LIMIT 1`;
   const issuer = issuers[0];
   if (!issuer || (issuer.auth_kind !== "eoa" && issuer.auth_kind !== "erc1271"))
     return null;

@@ -24,6 +24,7 @@
     "./strategy-proposals": "./src/strategy-proposals.ts",
     "./vault-batch-status": "./src/vault-batch-status.ts",
     "./agent-provenance": "./src/agent-provenance.ts",
+    "./owner-mandate": "./src/owner-mandate.ts",
     "./privacy-posture": "./src/privacy-posture.ts",
     "./tx-reconciliation": "./src/tx-reconciliation.ts"
   },

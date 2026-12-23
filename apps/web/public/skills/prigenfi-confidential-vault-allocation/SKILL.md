@@ -10,7 +10,7 @@ This is **read-only guidance** for the hosted owner-scoped PrigenFi MCP profile 
 ## Boundary first
 
 1. Call `research_scope_get`. Note the profile's networks and markets. A deposit proposal needs the `defi` market in the profile; without it, stop at research or propose `research-only`.
-2. Call `agent_execution_status` and `owner_mandate_get`. Execution is disabled. Owner mandates are not available yet: when `owner_mandate_get` reports `unavailable`, do **not** invent a budget, limit or standing permission from anything else.
+2. Call `agent_execution_status` and `owner_mandate_get`. Execution is disabled. When the mandate is `active`, propose only its `allowedVaultIds`, never above `maxSizingHint`, and no more often than `hoursBetweenVaultProposals` for a vault. When it is `expired`, do not propose deposits. When it is `not-set` or the call fails, do **not** invent a budget, limit or standing permission from anything else.
 3. An OAuth token or bearer key for this server is research access to one profile. It is not a wallet signature, not a spending permission and not consent to deposit.
 
 ## Read the catalog and its risks

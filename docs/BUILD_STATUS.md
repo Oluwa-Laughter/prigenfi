@@ -658,3 +658,10 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
 - **Environment notes:** browser specs ran with the container's own Chromium build through an untracked config. Early failures came from running sign-in suites in parallel against one server (its rate limit) and from the test Postgres losing access to its data folder; neither was a product fault.
 - **Not run:** Foundry and Slither locally (no contract changed; CI runs both); a signature from the OpenSSL command line (3.5 not available here); any Sepolia transaction; any deployment.
 - **CI follow-up:** `86f689a` failed at `pnpm install` because `pnpm add` had rewritten the pinned `forge-std` entry in the lockfile from the public tarball to an SSH clone. The original entry (same commit, with its integrity hash) was restored. Check `git diff pnpm-lock.yaml` for this after every `pnpm add`.
+
+## December 23, 2026 — owner mandate and pause switch (Build 5, items 1–2)
+
+- Migration 0012, `packages/shared/src/owner-mandate.ts`, `owner-controls.ts`, `GET/POST /api/owner-controls`, `/settings` controls, `/dashboard` paused notice, control entries on `/activity`, real data from `owner_mandate_get`, two skills updated. See `docs/AGENT_ORCHESTRATION.md`.
+- **Checks (cloud session, disposable Postgres and Anvil):** typecheck, lint, format, build, `LOCAL_INTEGRATION=1 pnpm test`, all six Postgres suites including the new `pnpm test:owner-controls` (now in CI), browser specs at 320–1440 px, migrations applied twice.
+- **Mutations, each caught by `test:owner-controls`:** proposal creation ignoring the pause, creation without the owner lock, MCP ignoring the pause, and resume keeping old access alive.
+- **Not run:** Foundry/Slither locally (no contract changed; CI runs them), any Sepolia transaction, any deployment. Deposit proposals in the new suite use a labelled vault-status fixture because the test server has no Sepolia RPC.

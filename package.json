@@ -38,6 +38,7 @@
     "test:proposals": "tsx scripts/verify-proposals.ts",
     "test:mcp-oauth": "tsx scripts/verify-mcp-oauth.ts",
     "test:jobs": "tsx scripts/verify-jobs.ts",
+    "test:owner-controls": "tsx scripts/verify-owner-controls.ts",
     "worker": "tsx scripts/worker.ts",
     "licenses:generate": "tsx scripts/third-party-licenses.ts",
     "licenses:check": "tsx scripts/third-party-licenses.ts --check"

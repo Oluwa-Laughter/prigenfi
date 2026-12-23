@@ -65,6 +65,15 @@ Apply them with `pnpm db:agents:migrate`, never from a web request.
   - `NOT_A_DEPOSIT` and `WRONG_CHAIN` refusals;
   - database guards: append-only, Sepolia-only.
 
+## Owner mandate and pause (2026-12-23, migration 0012)
+
+On `/settings` the owner can:
+
+- **Set a mandate:** the vaults agents may suggest, the largest sizing hint, the minimum time between suggestions for one vault (across all agents), whether to stop while a joined batch is overdue, and an expiry of 7, 30 or 90 days. It is checked inside the owner's proposal lock, so two agents cannot race past it. Research-only proposals are not limited. Without a mandate, any catalog vault may be suggested, as before. An **expired** mandate refuses deposit proposals until the owner renews or removes it.
+- **Pause all agents:** revokes every access key and OAuth grant, voids outstanding authorization codes and closes pending proposals in one transaction. Every MCP request, OAuth step and proposal re-checks the pause. Approved proposals and existing deposits are untouched. **Resuming** revokes again first, so nothing issued around the pause comes back; each agent must be reconnected. Pausing is exempt from rate limits.
+
+Changes are recorded in an append-only trail shown on `/activity`. A mandate only narrows what agents may propose. It holds no amount and is never a budget, approval or spending permission. Local stdio MCP and the anonymous public research endpoint are not tied to an owner, so the pause does not apply to them. Proof: `tests/owner-mandate.test.ts`, `pnpm test:owner-controls`, `tests/browser/owner-controls.spec.ts`.
+
 ## Still missing
 
 - The in-browser owner-signed deposit flow: shield or encrypt, the batcher join and claim, a fresh live vault check at signing time, and the owner entering the amount in the browser wallet. Today the owner signs outside the app and links the hashes (step 6).

@@ -6,6 +6,7 @@ import {
 } from "@/lib/agent-accounts/session";
 import { agentAccountsConfig } from "@/lib/agent-accounts/config";
 import { agentDb } from "@/lib/agent-accounts/db";
+import { agentsPaused } from "@/lib/agent-accounts/owner-controls";
 import { remoteMcpEnabled } from "@/lib/agent-accounts/mcp";
 import { checkSameOrigin, reply, apiError } from "@/lib/agent-accounts/http";
 import { consumeRateLimit, rateLimited } from "@/lib/agent-accounts/rate-limit";
@@ -36,6 +37,8 @@ export async function POST(req: Request, context: Context) {
       return reply({ error: "SIGN_IN_REQUIRED" }, 401);
     if (!(await consumeRateLimit("agents-write", owner.address)))
       return rateLimited();
+    if (await agentsPaused(owner))
+      return reply({ error: "AGENTS_PAUSED" }, 409);
     const key = "prf_" + randomToken();
     const sql = agentDb();
     const issued = await sql.begin(async (tx) => {

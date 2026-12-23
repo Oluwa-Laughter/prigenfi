@@ -17,6 +17,11 @@ type ChainStatus =
   "unchecked" | "missing" | "reorged" | "failed" | "confirmed" | "final";
 type Item =
   | {
+      type: "control";
+      at: string;
+      action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+    }
+  | {
       type: "decision";
       at: string;
       proposalId: string;
@@ -73,6 +78,12 @@ const ACTION: Record<string, string> = {
   withdrawn: "You withdrew approval for",
   expired: "Expired:",
 };
+const CONTROL = {
+  paused: "You paused all agents",
+  resumed: "You resumed your agents",
+  "mandate-set": "You set your agent mandate",
+  "mandate-removed": "You removed your agent mandate",
+} as const;
 const STEP: Record<string, string> = {
   "operator-grant": "Operator grant",
   "deposit-join": "Deposit join",
@@ -407,7 +418,12 @@ export function ActivityFeed() {
       ) : (
         <ul className="activity-list">
           {data.items.map((item) =>
-            item.type === "decision" ? (
+            item.type === "control" ? (
+              <li key={`c-${item.action}-${item.at}`}>
+                <span className="activity-when">{time(item.at)}</span>
+                <strong>{CONTROL[item.action]}</strong>
+              </li>
+            ) : item.type === "decision" ? (
               <li key={`d-${item.proposalId}-${item.action}-${item.at}`}>
                 <span className="activity-when">{time(item.at)}</span>
                 <strong>

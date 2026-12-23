@@ -474,7 +474,8 @@ try {
   assert.equal(forged.isError, true);
   assert.equal(forged.value.error, "INVALID_CURSOR");
   const mandate = await tool(clientA, "owner_mandate_get");
-  assert.equal(mandate.value.status, "unavailable");
+  assert.equal(mandate.value.status, "not-set");
+  assert.equal(mandate.value.mandate, null);
   assert.equal(mandate.value.executionAllowed, false);
   const batches = await tool(clientA, "vault_batch_status", {
     batches: [

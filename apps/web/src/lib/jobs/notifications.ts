@@ -99,6 +99,11 @@ export async function markNotificationsRead(
 
 export type ActivityItem =
   | {
+      type: "control";
+      at: string;
+      action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+    }
+  | {
       type: "decision";
       at: string;
       proposalId: string;
@@ -134,7 +139,7 @@ export async function ownerActivity(
   owner: NotificationOwner,
   sql: Sql = agentDb(),
 ): Promise<ActivityItem[]> {
-  const [decisions, evidence] = await Promise.all([
+  const [decisions, evidence, controls] = await Promise.all([
     sql<
       {
         proposal_id: string;
@@ -178,8 +183,22 @@ export async function ownerActivity(
       LEFT JOIN prigenfi_evidence_reconciliation r ON r.evidence_id=e.id
       WHERE p.owner_address=${owner.address} AND p.account_chain_id=${owner.chainId}
       ORDER BY e.created_at DESC,e.id DESC LIMIT 100`,
+    sql<
+      {
+        action: "paused" | "resumed" | "mandate-set" | "mandate-removed";
+        created_at: Date;
+      }[]
+    >`
+      SELECT action,created_at FROM prigenfi_owner_control_events
+      WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}
+      ORDER BY id DESC LIMIT 100`,
   ]);
   const items: ActivityItem[] = [
+    ...controls.map((c): ActivityItem => ({
+      type: "control",
+      at: c.created_at.toISOString(),
+      action: c.action,
+    })),
     ...decisions.map((d): ActivityItem => ({
       type: "decision",
       at: d.created_at.toISOString(),
@@ -215,7 +234,7 @@ export async function ownerHomeSummary(
   owner: NotificationOwner,
   sql: Sql = agentDb(),
 ) {
-  const [proposals, unread, txs, vaults, stale] = await Promise.all([
+  const [proposals, unread, txs, vaults, stale, pauses] = await Promise.all([
     sql<{ pending: number; approved: number; expiring: number }[]>`
       SELECT
         count(*) FILTER (WHERE status='pending' AND expires_at>now())::int AS pending,
@@ -261,9 +280,13 @@ export async function ownerHomeSummary(
       JOIN prigenfi_strategy_proposals p ON p.id=f.proposal_id
       WHERE p.owner_address=${owner.address} AND p.account_chain_id=${owner.chainId}
         AND p.status IN ('pending','approved') AND f.stale`,
+    sql<{ paused_at: Date }[]>`
+      SELECT paused_at FROM prigenfi_owner_pauses
+      WHERE owner_address=${owner.address} AND chain_id=${owner.chainId}`,
   ]);
   const t = txs[0];
   return {
+    agentsPausedAt: pauses[0]?.paused_at.toISOString() ?? null,
     proposals: proposals[0],
     unreadNotifications: unread[0].count,
     transactions: {

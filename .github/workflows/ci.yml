@@ -115,6 +115,7 @@ jobs:
           pnpm test:proposals
           pnpm test:mcp-oauth
           pnpm test:jobs
+          pnpm test:owner-controls
       - name: Browser installation
         # Ubuntu-hosted runners normally have chromium shared libraries already.
         # Avoid apt-get --with-deps DNS failures caused by runner package mirrors.

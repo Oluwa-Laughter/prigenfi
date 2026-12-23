@@ -47,6 +47,8 @@ PrigenFi keeps the money side of your agent's work confidential:
 | **Confidential vaults**         | Deposit confidential test USDC/USDT into Zama confidential vaults (Steakhouse, Wintermute, Gauntlet, RockawayX and others), track each batch, claim and redeem. |
 | **Confidential tokens**         | Shield test tokens into confidential tokens, decrypt your own balance, send privately and unshield.                                                             |
 | **Agent proposals**             | Your agent proposes; you approve or reject in your inbox. Every decision is kept in a permanent history.                                                        |
+| **Agent mandate**               | Set which vaults your agents may suggest, how large, how often and until when.                                                                                  |
+| **Pause switch**                | One action cancels all agent access and closes waiting proposals.                                                                                               |
 | **Portfolio**                   | Vault positions and pending batches, decrypted only in your browser.                                                                                            |
 | **Activity & alerts**           | An activity feed plus in-app and webhook notifications for new proposals, settled batches, a late keeper or a paused vault.                                     |
 | **Market research**             | Live public market data across Ethereum, Base, Arbitrum, Optimism, Polygon and BNB Chain, with integrity screening and saved markets.                           |
@@ -92,7 +94,7 @@ No PrigenFi tool can sign, move funds or decrypt anything. See [agent connection
 - **Approval is not execution.** Approving a proposal records your agreement; you still sign the transaction yourself.
 - **Fail closed.** Unknown vaults, stale research, the wrong chain or an unavailable confidential route all block an action instead of guessing.
 - **Nothing invented.** No mock balances, fabricated yields or demo profits. If data is unavailable, PrigenFi says so.
-- **Revocable.** Revoke an agent's access key or OAuth grant at any time.
+- **Revocable.** Revoke one agent at any time, or pause them all at once. Resuming never restores old access.
 
 ## Roadmap
 
@@ -100,7 +102,7 @@ No PrigenFi tool can sign, move funds or decrypt anything. See [agent connection
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Confidential vaults, proposals, tracking | Working on Sepolia testnet; public hosting next                                                                                                                                                |
 | Agent execution with encrypted budgets   | In development. A smart-account module lets an agent deposit only into vaults you approved, within an **encrypted** spending budget. Requires independent review before any public deployment. |
-| PrigenFi-run agent with your mandate     | Planned. Scheduled research and proposals within rules you set, plus a global pause.                                                                                                           |
+| PrigenFi-run agent with your mandate     | Planned. Scheduled research and proposals inside your mandate. The mandate and pause switch are built.                                                                                         |
 | Confidential swaps                       | Waiting on Zama's confidential RFQ to open to integrators. No public fallback.                                                                                                                 |
 | Mainnet                                  | After independent security review, hosted infrastructure and a staged launch.                                                                                                                  |
 

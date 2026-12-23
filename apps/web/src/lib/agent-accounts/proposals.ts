@@ -28,6 +28,7 @@ import {
 import type { Address, Hex } from "viem";
 import { agentAccountsConfig } from "./config";
 import { agentDb } from "./db";
+import { agentsPaused, mandateFindings, ownerLock } from "./owner-controls";
 import { checkProvenance, type ProvenanceRefusal } from "./identity-keys";
 
 /**
@@ -219,12 +220,10 @@ export async function expireAllDue(sql: Sql = agentDb(), limit = 200) {
   }
   return owners.length;
 }
-const ownerLock = (owner: ProposalOwner) =>
-  `${owner.address}:${owner.chainId}:proposals`;
-
 export type CreateProposalResult =
   | { status: "invalid"; evaluation: unknown }
   | { status: "scope_denied" }
+  | { status: "paused" }
   | { status: "refused"; evaluation: unknown }
   | { status: "provenance_refused"; reason: ProvenanceRefusal }
   | { status: "conflict" }
@@ -281,6 +280,7 @@ export async function createAgentProposal(
   const sql = agentDb();
   return sql.begin(async (tx): Promise<CreateProposalResult> => {
     await tx`SELECT pg_advisory_xact_lock(hashtext(${ownerLock(owner)}))`;
+    if (await agentsPaused(owner, tx)) return { status: "paused" };
     // Before anything else, including replays and the pending limit.
     const provenance = await checkProvenance(
       tx,
@@ -311,6 +311,16 @@ export async function createAgentProposal(
       WHERE agent_id=${agent.agentId} AND status='pending' AND expires_at>now()`;
     if (pending[0].count >= MAX_PENDING_PROPOSALS_PER_AGENT)
       return { status: "full" };
+    const limits = await mandateFindings(tx, owner, draft, nowSeconds);
+    if (limits.length)
+      return {
+        status: "refused",
+        evaluation: {
+          ...evaluation,
+          acceptable: false,
+          findings: [...evaluation.findings, ...limits],
+        },
+      };
     const rows = await tx<AgentProposalRow[]>`
       INSERT INTO prigenfi_strategy_proposals
         (owner_address,account_chain_id,agent_id,idempotency_key,request_hash,

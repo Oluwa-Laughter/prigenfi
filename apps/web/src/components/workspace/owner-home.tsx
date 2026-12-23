@@ -15,6 +15,7 @@ import { useOwnerJson } from "./use-owner-json";
 type Summary = {
   owner: { address: string; chainId: number };
   summary: {
+    agentsPausedAt: string | null;
     proposals: { pending: number; approved: number; expiring: number };
     unreadNotifications: number;
     transactions: {
@@ -68,6 +69,12 @@ export function OwnerHome() {
           <RefreshCw size={15} /> Refresh
         </button>
       </div>
+      {s.agentsPausedAt && (
+        <p className="owner-home-paused">
+          <CircleAlert size={16} aria-hidden="true" /> All your agents are
+          paused. <Link href="/settings">Resume in settings</Link>
+        </p>
+      )}
       <div className="owner-home-grid">
         <Link href="/agents" className="owner-home-tile">
           <Inbox size={18} aria-hidden="true" />

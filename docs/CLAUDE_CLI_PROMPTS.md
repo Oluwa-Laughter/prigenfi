@@ -380,7 +380,7 @@ Same per-build checks, doc updates, commit/push and STOP rules as Master C.
 - Never deploy, create cloud resources or change DNS without my explicit "yes" to that exact action in this session.
 
 === Subagent D5 (launch FIRST, background, own worktree, branch track/agent-runtime; same subagent rules as Master C) ===
-Build 5, agent runtime and owner mandate (no execution authority):
+Build 5, agent runtime (no execution authority). Items 1 and 2 were built on 2026-12-23 (migration 0012, `docs/AGENT_ORCHESTRATION.md`): verify them, do not rebuild them. Start at item 3; the next migration is 0013, and the runtime must require an ACTIVE mandate and respect the pause.
 
 1. Owner mandate (migration 0012; 0011 is the post-quantum agent identity):
 - allowed vault ids from the catalog;
@@ -414,7 +414,7 @@ D7, public testnet preview (ask me before every cloud action):
 1. Prepare everything without creating resources:
 - a deployment checklist for the Vercel project (apps/web plus services/api per vercel.json) and a managed Postgres with TLS (Neon or similar);
 - the server env list from .env.example;
-- the migration 0001–0012 runbook with backup and restore;
+- the migration 0001–0013 runbook with backup and restore;
 - cron for the job runner;
 - the hosted MCP and OAuth flags left OFF by default.
 2. Add observability: structured logs, an error-reporting hook behind an env var (off when unset), a health/readiness endpoint covering DB, RPC and the job queue, and alert rules documented.
