@@ -142,6 +142,48 @@ export function assessOperatorEnvironment(
       );
   }
 
+  // Sepolia readiness. A chain id is public, so naming the network is safe;
+  // URLs and hosts are still never printed.
+  const chainId = env.PRIGENFI_AUTH_CHAIN_ID;
+  const isLocalUrl = (value: string | undefined) => {
+    const h = host(value);
+    return h === "localhost" || h === "127.0.0.1" || h === "::1";
+  };
+  add(
+    "sepolia",
+    "PRIGENFI_AUTH_CHAIN_ID",
+    chainId === "11155111" ? "ok" : "warning",
+    chainId === "11155111"
+      ? "Sign-in is set to Sepolia (11155111)."
+      : chainId === "31337"
+        ? "Sign-in is set to local Anvil (31337), not Sepolia. Set 11155111 for a Sepolia run."
+        : "Not set to Sepolia. Set 11155111 for a Sepolia run.",
+  );
+  if (chainId === "11155111") {
+    const authRpc = httpsUrl(env.PRIGENFI_AUTH_RPC_URL);
+    add(
+      "sepolia",
+      "PRIGENFI_AUTH_RPC_URL",
+      authRpc === "ok" && !isLocalUrl(env.PRIGENFI_AUTH_RPC_URL)
+        ? "ok"
+        : "invalid",
+      authRpc === "ok"
+        ? "HTTPS RPC for smart-wallet sign-in checks."
+        : "With chain 11155111 this must be an https Sepolia RPC, not a local node.",
+    );
+  }
+  const serverRpc = httpsUrl(env.SEPOLIA_RPC_URL);
+  add(
+    "sepolia",
+    "SEPOLIA_RPC_URL",
+    serverRpc === "ok" ? "ok" : serverRpc === "missing" ? "warning" : "invalid",
+    serverRpc === "ok"
+      ? "Server-side HTTPS Sepolia RPC for vault checks, evidence and jobs."
+      : serverRpc === "missing"
+        ? "Missing: live vault checks, evidence linking, the PrigenFi agent and chain jobs show unavailable."
+        : "Must be an https URL without a username or password in it.",
+  );
+
   // Hosted MCP surfaces: off unless deliberately enabled on HTTPS.
   for (const name of [
     "PRIGENFI_MCP_HTTP_ENABLED",

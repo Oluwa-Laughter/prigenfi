@@ -673,3 +673,19 @@ The operator pointed to the repository-root `.env` (git-ignored). Only variable 
 - **Mutations:** not re-checking the off switch, ignoring the peg, and removing the one-waiting-suggestion limit are each caught. The last one first survived; a test for a run finishing in the middle of another was added.
 - **Not verified:** any live run. Vault and market readings in the tests are labelled fixtures, because Sepolia RPC and `api.dexscreener.com` are not reachable from this environment.
 - **Follow-up, live market data:** with `api.dexscreener.com` allowed, a read-only check showed that none of its 30 USDT pools has USDT as the base token, so the first version would never have suggested a cUSDT vault. The peg check now reads both coins from the deepest USDC/USDT pool and requires the dollar price and the exchange rate to be within 1%. The per-token pool cap went from 24 to the provider's full 30, because its order does not follow depth. Verified through the real adapter: both coins read 0.10% off peg from Uniswap pool `0x3416cF6C…`. The adapter drops pools with non-standard ids, so the much larger Curve and Uniswap v4 pools are not used. A live Sepolia vault reading is still untested here.
+
+## December 23, 2026 — Master D Phase 1: local setup on the owner's machine — **passed; Sepolia sign-in not yet configured**
+
+- **Checks (owner machine, Node 22.22.0, Foundry 1.8.1, disposable Postgres 16 in Docker, fresh Anvil):**
+  - `pnpm typecheck`, `lint`, `format:check`, `licenses:check`: pass. `pnpm env:check --all`: 3 env files, no signing material.
+  - `forge fmt --root contracts --check` and `pnpm test:contracts`: 110/110.
+  - `pnpm local:deploy`, `db:agents:migrate` twice, then `LOCAL_INTEGRATION=1 pnpm test`: 328/328 in 43 files.
+  - `pnpm build`: pass.
+  - The six Postgres suites, one after another, on a fresh disposable database: all pass (second attempt, see below).
+  - `pnpm test:browser` on a fresh database: 90/90.
+- **Failure, then fix (test environment, not product):** on the first attempt `test:proposals`, `test:mcp-oauth` and `test:jobs` failed. They assert "unavailable" when the server has no Sepolia RPC, but `next start apps/web` loads `apps/web/.env.local`, which now holds the owner's `SEPOLIA_RPC_URL`, so the disposable server read live Sepolia. CI has no such file. Disposable runs now set `SEPOLIA_RPC_URL=""`; all six then passed on a new fresh database. No test was changed. The runbook now says so.
+- **Development database:** backed up with `pg_dump -Fc` to a file outside the repository (`~/prigenfi-backups/`, mode 600). The backup was restored into a scratch database and every table's row count matched. Migrations 0001–0013 were then applied with `db:agents:migrate` (via `tsx --env-file=apps/web/.env.local`): it was at 0007 (9 tables) and now has all 25 tables, with existing rows kept.
+- **`env:check` now has a `sepolia` group:** it names the sign-in chain (a chain id is public) and reports whether `PRIGENFI_AUTH_RPC_URL` is an https, non-local RPC when the chain is Sepolia and whether a server-side `SEPOLIA_RPC_URL` is set. Values and hosts are still never printed (`tests/env-check.test.ts`).
+- **Sepolia readiness of `apps/web/.env.local`:** `SEPOLIA_RPC_URL` is set (https). **Not ready for Sepolia sign-in:** `PRIGENFI_AUTH_CHAIN_ID` is the Anvil chain, and `PRIGENFI_AUTH_RPC_URL` points at a local node. The owner must change both.
+- **Read-only live Sepolia check (`verify:vaults`, no wallet):** 15/15 vaults consistent at block 12395581. A read-only dry run of the PrigenFi agent's rules on live data (no database, nothing written), with a mandate naming only Steakhouse Confidential Prime USDC, selected that vault at block 12395585: both coins were 0.09% off peg in Uniswap pool `0x3416cF6C…`.
+- **Not run:** Slither (no contract changed).

@@ -1,5 +1,9 @@
 # Next engineering milestones
 
+## Master D — December 23, 2026
+
+- **Phase 1 (local setup): done.** All checks pass; the development database is backed up and migrated to 0013. **Owner:** in `apps/web/.env.local` set `PRIGENFI_AUTH_CHAIN_ID=11155111` and `PRIGENFI_AUTH_RPC_URL` to an https Sepolia RPC, then `pnpm env:check --file apps/web/.env.local` must show `OK` on every `sepolia/` line.
+
 ## Post-quantum and licensing — December 23, 2026
 
 - **Owner, before any commercial or mainnet launch:** obtain Zama's commercial patent licence (hello@zama.org). BSD-3-Clause-Clear grants no patent rights. See `THIRD_PARTY_NOTICES.md`.

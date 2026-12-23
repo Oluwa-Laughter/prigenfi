@@ -117,6 +117,46 @@ describe("operator environment check", () => {
     ).toBe("ok");
   });
 
+  it("reports Sepolia readiness by name only", () => {
+    const sepolia = (env: Record<string, string | undefined>, name: string) =>
+      assessOperatorEnvironment(env).find(
+        (c) => c.group === "sepolia" && c.name === name,
+      );
+    expect(sepolia(goodBackend, "PRIGENFI_AUTH_CHAIN_ID")?.status).toBe("ok");
+    expect(sepolia(goodBackend, "SEPOLIA_RPC_URL")?.status).toBe("warning");
+    expect(
+      sepolia(
+        { ...goodBackend, SEPOLIA_RPC_URL: SECRET_VALUES[2] },
+        "SEPOLIA_RPC_URL",
+      )?.status,
+    ).toBe("ok");
+    expect(
+      sepolia(
+        { ...goodBackend, SEPOLIA_RPC_URL: "http://rpc.example" },
+        "SEPOLIA_RPC_URL",
+      )?.status,
+    ).toBe("invalid");
+    expect(
+      sepolia(
+        { ...goodBackend, PRIGENFI_AUTH_RPC_URL: "http://127.0.0.1:8545" },
+        "PRIGENFI_AUTH_RPC_URL",
+      )?.status,
+    ).toBe("invalid");
+    expect(
+      sepolia(
+        { ...goodBackend, PRIGENFI_AUTH_CHAIN_ID: "31337" },
+        "PRIGENFI_AUTH_CHAIN_ID",
+      )?.status,
+    ).toBe("warning");
+    const output = JSON.stringify(
+      assessOperatorEnvironment({
+        ...goodBackend,
+        SEPOLIA_RPC_URL: SECRET_VALUES[2],
+      }),
+    );
+    expect(output).not.toContain("provider.example");
+  });
+
   it("parses env files without interpreting them", () => {
     expect(
       parseEnvFile(
