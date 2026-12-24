@@ -1,6 +1,6 @@
 # Security
 
-This is unaudited, testnet-only software. No real funds, mainnet execution, unrestricted signing, confidential operator delegation, remote MCP or private backend endpoints are enabled. Passing tests does not make the protocol production-ready.
+This is unaudited, testnet-only software. No real funds, mainnet execution, unrestricted signing or confidential operator delegation are enabled. A private backend (wallet sign-in, owner records, jobs) exists, and a remote MCP endpoint and OAuth exist but are off unless an operator enables them; see `docs/AUDIT_PACKAGE.md` for the full scope. Passing tests does not make the protocol production-ready.
 
 The immutable vault owner can set/revoke permissions, pause agent execution and withdraw ERC-20 capital even while paused. An agent can only transfer a selected token to the owner-approved recipient, within per-operation and UTC-day caps and before expiry, using its own current nonce. The vault independently enforces this regardless of simulation. Users deliberately fund isolated vaults; no principal-wallet allowance is granted to an agent.
 

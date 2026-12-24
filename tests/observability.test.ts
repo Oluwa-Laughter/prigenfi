@@ -17,6 +17,20 @@ const SIG = `0x${"ab".repeat(65)}`;
 const KEY = `0x${"cd".repeat(32)}`;
 
 describe("structured logs", () => {
+  it("redacts every PrigenFi credential prefix inside free text", () => {
+    const hex = "ab".repeat(32);
+    for (const token of [
+      `pfa_${hex}`,
+      `pfr_${hex}`,
+      `pfw_${hex}`,
+      `pfc_${hex.slice(0, 32)}`,
+      "prf_abcdefghijklmnop",
+    ]) {
+      const out = redactLogString(`failed for ${token} now`);
+      expect(out).not.toContain(token);
+      expect(out).toContain("[credential]");
+    }
+  });
   it("drops sensitive keys and shortens addresses, hashes and signatures", () => {
     const out = JSON.stringify(
       redactLogFields({

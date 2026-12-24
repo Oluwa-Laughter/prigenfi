@@ -11,6 +11,7 @@ TARGETS = {
     'AgentVault': 'contracts/src/AgentVault.sol',
     'VaultFactory': 'contracts/src/VaultFactory.sol',
     'MockUSD': 'contracts/src/MockUSD.sol',
+    'AgentSafetyPolicy': 'contracts/src/AgentSafetyPolicy.sol',
     'PrigenAccountPrototype': 'contracts/src/accounts/PrigenAccountPrototype.sol',
     'SessionCallExecutor': 'contracts/src/accounts/SessionCallExecutor.sol',
     'PrigenAgileAccountPrototype': 'contracts/src/accounts/PrigenAgileAccountPrototype.sol',
@@ -21,11 +22,14 @@ TARGETS = {
 }
 TIMESTAMP_TRIAGED = {
     'contracts/src/AgentVault.sol',
+    # Upgrade timelock: schedule/execute windows compare block.timestamp by design.
+    'contracts/src/AgentSafetyPolicy.sol',
     'contracts/src/accounts/SessionCallExecutor.sol',
     'contracts/src/accounts/PrigenRecoverableAccountPrototype.sol',
     'contracts/src/accounts/ConfidentialVaultDepositExecutor.sol',
 }
 HOOK = 'contracts/src/accounts/PrigenAccountPolicyHook.sol'
+POLICY = 'contracts/src/AgentSafetyPolicy.sol'
 FACTORY = 'contracts/src/accounts/PrigenAccountFactory.sol'
 DEPOSIT = 'contracts/src/accounts/ConfidentialVaultDepositExecutor.sol'
 SOLC = os.environ.get('PRIGENFI_SLITHER_SOLC', '.venv/bin/solc')
@@ -47,8 +51,10 @@ def is_triaged(finding):
     if finding['check'] == 'calls-loop' and finding['impact'] == 'Low':
         return files == {HOOK} and 'PrigenAccountPolicyHook._isModule(address,address)' in first_line
     # The module-type probe uses assembly only to cap return data at 32 bytes (no return bomb).
+    # AgentSafetyPolicy._safety() is the ERC-7201 namespaced storage pointer (one slot assignment).
     if finding['check'] == 'assembly' and finding['impact'] == 'Informational':
-        return files == {HOOK} and 'PrigenAccountPolicyHook._probeModuleType(address,uint256)' in first_line
+        return (files == {HOOK} and 'PrigenAccountPolicyHook._probeModuleType(address,uint256)' in first_line) or \
+            (files == {POLICY} and first_line.startswith('AgentSafetyPolicy._safety() '))
     # CREATE2 runs the account constructor (hook onInstall) before the creation event; nothing to re-enter.
     if finding['check'] == 'reentrancy-events' and finding['impact'] == 'Low':
         return files == {FACTORY} and 'PrigenAccountFactory.createAccount(' in first_line
@@ -80,6 +86,7 @@ for name, path in TARGETS.items():
         '.venv/bin/slither', path,
         '--compile-force-framework', 'solc', '--solc', SOLC,
         '--solc-remaps', '@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/ '
+        '@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/ '
         '@fhevm/solidity/=node_modules/@fhevm/solidity/ encrypted-types/=node_modules/encrypted-types/',
         '--filter-paths', 'node_modules', '--json', str(report),
     ], env={**os.environ, 'SOLC_VERSION': '0.8.30'}, capture_output=True, text=True)

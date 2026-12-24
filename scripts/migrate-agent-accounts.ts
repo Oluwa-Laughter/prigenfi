@@ -32,9 +32,9 @@ async function main() {
   }
   const tables = await sql<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions','prigenfi_api_rate_limits','prigenfi_oauth_clients','prigenfi_oauth_codes','prigenfi_oauth_grants','prigenfi_oauth_tokens','prigenfi_jobs','prigenfi_evidence_reconciliation','prigenfi_vault_health','prigenfi_proposal_research_freshness','prigenfi_notifications','prigenfi_owner_webhooks','prigenfi_agent_identity_keys','prigenfi_proposal_provenance','prigenfi_owner_mandates','prigenfi_owner_pauses','prigenfi_owner_control_events','prigenfi_runtime_agents','prigenfi_worker_heartbeats')
+    AND table_name IN ('prigenfi_auth_challenges','prigenfi_auth_sessions','prigenfi_research_agents','prigenfi_agent_mcp_keys','prigenfi_public_mcp_quota','prigenfi_market_watchlist','prigenfi_strategy_proposals','prigenfi_strategy_proposal_decisions','prigenfi_strategy_proposal_evidence','prigenfi_api_rate_limits','prigenfi_oauth_clients','prigenfi_oauth_codes','prigenfi_oauth_grants','prigenfi_oauth_tokens','prigenfi_jobs','prigenfi_evidence_reconciliation','prigenfi_vault_health','prigenfi_proposal_research_freshness','prigenfi_notifications','prigenfi_owner_webhooks','prigenfi_agent_identity_keys','prigenfi_proposal_provenance','prigenfi_owner_mandates','prigenfi_owner_pauses','prigenfi_owner_control_events','prigenfi_runtime_agents','prigenfi_worker_heartbeats')
     ORDER BY table_name`;
-  if (tables.length !== 26) throw new Error("MIGRATION_INCOMPLETE");
+  if (tables.length !== 27) throw new Error("MIGRATION_INCOMPLETE");
   const poolIdColumn = await sql<{ length: number | null }[]>`
     SELECT character_maximum_length AS length FROM information_schema.columns
     WHERE table_schema='public' AND table_name='prigenfi_market_watchlist'

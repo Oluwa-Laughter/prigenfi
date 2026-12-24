@@ -11,7 +11,8 @@ const SENSITIVE_KEY =
 const ADDRESS = /0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g;
 const LONG_HEX = /0x[0-9a-fA-F]{41,}/g;
 const BARE_LONG_HEX = /\b[0-9a-fA-F]{48,}\b/g;
-const CREDENTIAL = /\b(prf|pfw|pfo|pfr|pfc)_[A-Za-z0-9_-]{8,}/g;
+// Every PrigenFi credential prefix (prf_ keys and all pf?_ tokens/secrets).
+const CREDENTIAL = /\b(prf|pf[a-z])_[A-Za-z0-9_-]{8,}/g;
 const BEARER = /\bBearer\s+\S+/gi;
 const URL_LIKE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"']+/gi;
 const MAX_STRING = 200;

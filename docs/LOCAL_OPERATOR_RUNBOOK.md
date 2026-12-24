@@ -137,7 +137,7 @@ No mainnet configuration exists or should be added.
 
 ## 6. Current blockers only you can clear
 
-1. Provision the dedicated Sepolia test wallet and run the Zama lifecycle (section 4.4).
+1. ~~Provision the dedicated Sepolia test wallet and run the Zama lifecycle (section 4.4).~~ Done 2026-12-07 (`docs/ZAMA_INTEGRATION.md`).
 2. Obtain the verified ConfidentialSwap RFQ interface and supported Sepolia pairs from Zama (see `docs/CONFIDENTIAL_EXECUTION_FOUNDATION.md`).
 3. Arrange an independent security review of the account prototype and session executor.
 4. Decide hosting, domain and database provider for a hosted testnet preview.
