@@ -24,6 +24,10 @@ const pair: MarketPair = {
   volume24hUsd: 250_000,
   change24h: 0.6,
   pairCreatedAtMs: now - 7 * 24 * 3600_000,
+  poolKind: "address",
+  changes: { m5: null, h1: null, h6: null, h24: 0.6 },
+  volumes: { m5: null, h1: null, h6: null, h24: 250_000 },
+  txns24h: null,
 };
 const expected = { chain: "base", pairAddress: address("3") };
 const fetchAt = new Date(now - 4_000).toISOString();

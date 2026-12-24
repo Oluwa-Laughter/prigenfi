@@ -676,6 +676,7 @@ assert.deepEqual(
 for (const path of [
   "/api/notifications",
   "/api/activity",
+  "/api/activity/timeline",
   "/api/notifications/webhook",
 ])
   assert.equal(
@@ -755,6 +756,48 @@ assert.ok(
 );
 assert.ok(itemsB.every((i) => i.proposalId === pendingB));
 assert.ok(itemsA.every((i) => i.proposalId !== pendingB));
+
+// Daily timeline: 30 UTC days, counts only, each owner sees only their own.
+type Day = {
+  date: string;
+  proposed: number;
+  approved: number;
+  rejected: number;
+  closed: number;
+  linked: number;
+};
+const timeA = await api("/api/activity/timeline", "GET", undefined, cookieA);
+const timeB = await api("/api/activity/timeline", "GET", undefined, cookieB);
+assert.equal(timeA.status, 200);
+assert.equal(timeA.value.amountsIncluded, false);
+assert.equal(timeA.value.executionAllowed, false);
+const daysA = timeA.value.days as Day[];
+const daysB = timeB.value.days as Day[];
+assert.equal(daysA.length, 30);
+assert.equal(daysA.at(-1)?.date, new Date().toISOString().slice(0, 10));
+for (const d of daysA)
+  assert.deepEqual(
+    Object.keys(d).sort(),
+    ["approved", "closed", "date", "linked", "proposed", "rejected"],
+    "timeline carries counts only",
+  );
+const sum = (days: Day[], k: keyof Omit<Day, "date">) =>
+  days.reduce((n, d) => n + d[k], 0);
+const recentA = itemsA.filter(
+  (i) =>
+    Date.now() - Date.parse((i as { at?: string }).at ?? "") < 29 * 86_400_000,
+);
+assert.equal(
+  sum(daysA, "linked"),
+  recentA.filter((i) => i.type === "transaction").length,
+  "linked count matches A's feed",
+);
+assert.equal(
+  sum(daysB, "proposed"),
+  new Set(itemsB.map((i) => i.proposalId)).size,
+  "B sees only B's proposals",
+);
+assert.equal(sum(daysB, "linked"), 0);
 const summaryA = actA.value.summary as {
   proposals: { pending: number; approved: number; expiring: number };
   transactions: { linked: number; final: number; needsAttention: number };

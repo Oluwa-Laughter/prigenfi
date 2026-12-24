@@ -20,6 +20,10 @@ const marketFixture = {
       dex: "uniswap",
       priceUsd: "2350.44",
       change24h: 3.21,
+      changes: { m5: 0.1, h1: -0.4, h6: 0.9, h24: 3.21 },
+      volumes: { m5: null, h1: null, h6: null, h24: null },
+      txns24h: { buys: 120, sells: 98 },
+      poolKind: "address",
       liquidityUsd: 3500000,
       volume24hUsd: 1900000,
     },
@@ -31,6 +35,10 @@ const marketFixture = {
       dex: "uniswap",
       priceUsd: "0.0000123",
       change24h: -2.4,
+      changes: { m5: 0.1, h1: -0.4, h6: 0.9, h24: -2.4 },
+      volumes: { m5: null, h1: null, h6: null, h24: null },
+      txns24h: { buys: 120, sells: 98 },
+      poolKind: "address",
       liquidityUsd: 900000,
       volume24hUsd: 600000,
     },
@@ -42,6 +50,10 @@ const marketFixture = {
       dex: "sushiswap",
       priceUsd: "5.21",
       change24h: 1.3,
+      changes: { m5: 0.1, h1: -0.4, h6: 0.9, h24: 1.3 },
+      volumes: { m5: null, h1: null, h6: null, h24: null },
+      txns24h: { buys: 120, sells: 98 },
+      poolKind: "address",
       liquidityUsd: 1600000,
       volume24hUsd: 350000,
     },
@@ -190,12 +202,26 @@ for (const width of [1440, 390]) {
       await expect(
         sidebarCallToAction.getByRole("link", { name: "Connect an agent" }),
       ).toHaveAttribute("href", "/agents/connect");
+      const moves = page.getByRole("region", {
+        name: "How these markets moved",
+      });
+      await expect(moves).toBeVisible();
+      // Highest first, with the value printed on every row.
+      await expect(moves.locator(".bar-rows li").first()).toContainText(
+        "+3.21%",
+      );
+      await expect(moves.locator(".bar-rows li").last()).toContainText(
+        "−2.40%",
+      );
+      await moves.getByRole("radio", { name: "1 hour" }).check();
+      await expect(moves.locator(".bar-rows li").first()).toContainText(
+        "−0.40%",
+      );
+      await moves.getByText("Show as table").click();
+      await expect(moves.locator("table")).toContainText("Change, 1 hour");
       await expect(
         page.getByRole("heading", { name: "24h market volume" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "Pool liquidity mix" }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         page.getByRole("link", { name: "Set your mandate" }),
       ).toHaveAttribute("href", "/settings#agent-mandate");
@@ -242,6 +268,18 @@ for (const width of [1440, 390]) {
         page.getByRole("button", { name: "Emerging tokens" }),
       ).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByRole("table").getByText("PEPE")).toBeVisible();
+      for (const name of [
+        "How these markets moved",
+        "24h market volume",
+        "Pool liquidity mix",
+      ])
+        await expect(page.getByRole("region", { name })).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "24h market volume" })
+          .locator(".bar-rows li")
+          .first(),
+      ).toContainText("ETH/USDC");
       await page
         .getByRole("combobox", { name: "Public market network" })
         .selectOption("base");

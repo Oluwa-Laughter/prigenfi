@@ -18,7 +18,7 @@ export const marketIntegrityPolicy = Object.freeze({
 export const marketIntegrityInputSchema = z
   .object({
     chain: z.string().min(1),
-    pairAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+    pairAddress: z.string().regex(/^0x(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/),
   })
   .strict();
 

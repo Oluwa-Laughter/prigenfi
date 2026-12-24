@@ -54,12 +54,12 @@ it prints status only.
 Never set `PRIGENFI_MCP_DEV_TOOLS`, any `*PRIVATE_KEY*`, `MNEMONIC` or
 deployer key on a hosted project; `env:check` flags them as dangerous.
 
-## 4. Migrations 0001 → 0014
+## 4. Migrations 0001 → 0015
 
 - [ ] Take a backup first, even on an empty database (it proves the tooling).
 - [ ] `PRIGENFI_DATABASE_URL=<direct url> pnpm db:agents:migrate` applies, in
-      order: `0001_agent_research_accounts` … `0014_worker_heartbeats`
-      (14 files in `infra/migrations`). It is idempotent and verifies the
+      order: `0001_agent_research_accounts` … `0015_watchlist_pool_ids`
+      (15 files in `infra/migrations`). It is idempotent and verifies the
       expected 26 tables and the sign-in chain id at the end.
 - [ ] `curl https://<preview>/api/health/ready` reports `database.schema: "current"`.
 
@@ -149,6 +149,6 @@ The job runner is idempotent and lease-based; any number of runners is safe.
 
 Run before any hosted step, on the owner's machine, with a fresh database.
 Results are recorded in `BUILD_STATUS.md` under the date of the run:
-production build, fresh database, migrations 0001–0014, backup, restore into a
+production build, fresh database, migrations 0001–0015, backup, restore into a
 second database with matching row counts, one worker tick, `/api/health` and
 `/api/health/ready`, and the browser suite.

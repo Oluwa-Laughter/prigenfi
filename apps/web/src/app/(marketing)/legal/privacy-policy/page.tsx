@@ -76,6 +76,11 @@ export default function PrivacyPolicy() {
           addresses), never your goals or balances.
         </li>
         <li>
+          GeckoTerminal, which receives the pool and token addresses whose price
+          history you open. PrigenFi&apos;s server makes that request, so
+          GeckoTerminal does not see your browser or wallet.
+        </li>
+        <li>
           Agents you connect yourself, which see what their tools return: public
           market data, your mandate and your proposals.
         </li>

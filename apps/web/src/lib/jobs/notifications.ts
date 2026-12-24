@@ -312,3 +312,73 @@ export async function ownerHomeSummary(
     staleResearchProposals: stale[0].count,
   };
 }
+
+export type TimelineDay = {
+  /** UTC day, YYYY-MM-DD. */
+  date: string;
+  proposed: number;
+  approved: number;
+  rejected: number;
+  /** Expired or withdrawn without a decision. */
+  closed: number;
+  /** Owner transactions linked to a proposal as evidence. */
+  linked: number;
+};
+
+/**
+ * Per-day counts of the owner's proposal decisions and linked transactions,
+ * oldest first, with empty days as zeros. Counts only: no amounts, prices or
+ * performance.
+ */
+export async function ownerTimeline(
+  owner: NotificationOwner,
+  days = 30,
+  sql: Sql = agentDb(),
+): Promise<TimelineDay[]> {
+  const span = Math.min(Math.max(Math.trunc(days), 1), 90);
+  const rows = await sql<
+    {
+      day: string;
+      proposed: number;
+      approved: number;
+      rejected: number;
+      closed: number;
+      linked: number;
+    }[]
+  >`
+    WITH days AS (
+      SELECT generate_series(
+        (now() AT TIME ZONE 'UTC')::date - (${span}::int - 1),
+        (now() AT TIME ZONE 'UTC')::date,
+        interval '1 day')::date AS day
+    ),
+    decisions AS (
+      SELECT (d.created_at AT TIME ZONE 'UTC')::date AS day, d.action
+      FROM prigenfi_strategy_proposal_decisions d
+      JOIN prigenfi_strategy_proposals p ON p.id=d.proposal_id
+      WHERE p.owner_address=${owner.address} AND p.account_chain_id=${owner.chainId}
+        AND d.created_at >= now() - make_interval(days=>${span}::int + 1)
+    ),
+    evidence AS (
+      SELECT (e.created_at AT TIME ZONE 'UTC')::date AS day
+      FROM prigenfi_strategy_proposal_evidence e
+      JOIN prigenfi_strategy_proposals p ON p.id=e.proposal_id
+      WHERE p.owner_address=${owner.address} AND p.account_chain_id=${owner.chainId}
+        AND e.created_at >= now() - make_interval(days=>${span}::int + 1)
+    )
+    SELECT to_char(days.day,'YYYY-MM-DD') AS day,
+      (SELECT count(*)::int FROM decisions WHERE decisions.day=days.day AND action='proposed') AS proposed,
+      (SELECT count(*)::int FROM decisions WHERE decisions.day=days.day AND action='approved') AS approved,
+      (SELECT count(*)::int FROM decisions WHERE decisions.day=days.day AND action='rejected') AS rejected,
+      (SELECT count(*)::int FROM decisions WHERE decisions.day=days.day AND action IN ('expired','withdrawn')) AS closed,
+      (SELECT count(*)::int FROM evidence WHERE evidence.day=days.day) AS linked
+    FROM days ORDER BY days.day`;
+  return rows.map((r) => ({
+    date: r.day,
+    proposed: r.proposed,
+    approved: r.approved,
+    rejected: r.rejected,
+    closed: r.closed,
+    linked: r.linked,
+  }));
+}

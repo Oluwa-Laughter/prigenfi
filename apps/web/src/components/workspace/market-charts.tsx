@@ -1,186 +1,159 @@
 "use client";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useState } from "react";
 import { MarketPair, usd } from "@/lib/markets";
+import {
+  BarRows,
+  type BarRow,
+  ChartCard,
+  Segmented,
+  signedPercent,
+} from "@/components/charts/chart-kit";
 
-const palette = [
-  "#6352d9",
-  "#f38e73",
-  "#4f85d8",
-  "#a580da",
-  "#dbb26c",
-  "#a3a8cd",
-];
+const WINDOWS = [
+  { id: "m5", label: "5 min" },
+  { id: "h1", label: "1 hour" },
+  { id: "h6", label: "6 hours" },
+  { id: "h24", label: "24 hours" },
+] as const;
+type Window = (typeof WINDOWS)[number]["id"];
 
+const pairName = (p: MarketPair) =>
+  `${p.base.slice(0, 10)}/${p.quote.slice(0, 10)}`;
+const compactUsd = (v: number) =>
+  usd(v, { notation: "compact", maximumFractionDigits: 1 });
+
+function Table({ rows, valueLabel }: { rows: BarRow[]; valueLabel: string }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Pool</th>
+          <th scope="col">{valueLabel}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key}>
+            <td>
+              {r.label}
+              {r.sublabel ? ` (${r.sublabel})` : ""}
+            </td>
+            <td className="numeric">{r.display}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * Charts for one public market search, all from the same DEX Screener
+ * snapshot as the table above: how prices moved over the provider's rolling
+ * windows, and where volume and liquidity sit. Research only.
+ */
 export function MarketCharts({
   pairs,
   network,
+  fetchedAt,
+  compact = false,
 }: {
   pairs: MarketPair[];
   network: string;
+  fetchedAt?: string;
+  compact?: boolean;
 }) {
-  const valid = pairs.filter(
-    (p) => (p.liquidityUsd ?? 0) > 0 && (p.volume24hUsd ?? 0) > 0,
-  );
-  const bars = [...valid]
-    .sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0))
-    .slice(0, 6)
+  const [span, setSpan] = useState<Window>("h24");
+  const limit = compact ? 6 : 8;
+  const source = `DEX Screener snapshot, ${network}${
+    fetchedAt ? `, ${new Date(fetchedAt).toLocaleTimeString()}` : ""
+  }`;
+  const label = WINDOWS.find((w) => w.id === span)?.label ?? "";
+
+  const moves: BarRow[] = pairs
+    .filter((p) => typeof p.changes?.[span] === "number")
+    .sort((a, b) => (b.changes?.[span] ?? 0) - (a.changes?.[span] ?? 0))
+    .slice(0, limit)
     .map((p) => ({
-      name: p.base.slice(0, 8) + "/" + p.quote.slice(0, 8),
-      volume: Math.round(p.volume24hUsd ?? 0),
-    }));
-  const slices = [...valid]
-    .sort((a, b) => (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0))
-    .slice(0, 5)
-    .map((p) => ({
-      name: p.base.slice(0, 10),
       key: p.pairAddress,
-      value: Math.round(p.liquidityUsd ?? 0),
+      label: pairName(p),
+      sublabel: p.dex,
+      value: p.changes?.[span] ?? 0,
+      display: signedPercent(p.changes?.[span] ?? 0),
     }));
-  if (!bars.length)
-    return (
-      <div className="insight-empty">
-        No usable public pool volume and liquidity data was returned for this
-        search.
-      </div>
-    );
+  const ranked = (pick: (p: MarketPair) => number | null): BarRow[] =>
+    pairs
+      .filter((p) => (pick(p) ?? 0) > 0)
+      .sort((a, b) => (pick(b) ?? 0) - (pick(a) ?? 0))
+      .slice(0, 6)
+      .map((p) => ({
+        key: p.pairAddress,
+        label: pairName(p),
+        sublabel: p.dex,
+        value: pick(p) ?? 0,
+        display: compactUsd(pick(p) ?? 0),
+      }));
+  const volume = ranked((p) => p.volume24hUsd);
+  const liquidity = ranked((p) => p.liquidityUsd);
+
   return (
-    <div className="chart-duo">
-      <section className="metric-panel">
-        <div className="chart-heading">
-          <div>
-            <h3>24h market volume</h3>
-            <p>Selected {network} pools · USD</p>
-          </div>
-          <span className="chart-source">Public market feed</span>
-        </div>
-        <div
-          className="chart-canvas"
-          role="img"
-          aria-label={
-            "24 hour traded volume for " +
-            bars.map((b) => b.name + ": " + usd(b.volume)).join(", ")
-          }
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={bars}
-              margin={{ top: 12, right: 10, left: 0, bottom: 10 }}
-            >
-              <CartesianGrid stroke="#e8e6f1" vertical={false} />
-              <XAxis
-                dataKey="name"
-                tick={{ fill: "#707184", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tickFormatter={(v: number) =>
-                  v >= 1e6
-                    ? (v / 1e6).toFixed(0) + "m"
-                    : v >= 1000
-                      ? (v / 1000).toFixed(0) + "k"
-                      : String(v)
-                }
-                tick={{ fill: "#8b8b9d", fontSize: 11 }}
-                width={48}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                formatter={(v) =>
-                  usd(
-                    typeof v === "number"
-                      ? v
-                      : typeof v === "string"
-                        ? Number(v)
-                        : null,
-                  )
-                }
-                cursor={{ fill: "#efecff" }}
-              />
-              <Bar
-                dataKey="volume"
-                fill="#6352d9"
-                radius={[7, 7, 0, 0]}
-                maxBarSize={54}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-      <section className="metric-panel">
-        <div className="chart-heading">
-          <div>
-            <h3>Pool liquidity mix</h3>
-            <p>Top pools in this search · USD</p>
-          </div>
-          <span className="chart-source">Snapshot</span>
-        </div>
-        <div className="donut-layout">
-          <div
-            className="donut-canvas"
-            role="img"
-            aria-label={
-              "Liquidity distribution: " +
-              slices.map((s) => s.name + " " + usd(s.value)).join(", ")
-            }
+    <div className={"market-chart-grid" + (compact ? " is-compact" : "")}>
+      <ChartCard
+        id="market-moves"
+        title="How these markets moved"
+        description={`Price change over the last ${label.toLowerCase()}, highest first. Blue rose, red fell.`}
+        source={source}
+        controls={
+          <Segmented
+            label="Price change window"
+            options={WINDOWS}
+            value={span}
+            onChange={setSpan}
+          />
+        }
+        table={<Table rows={moves} valueLabel={`Change, ${label}`} />}
+      >
+        {moves.length ? (
+          <BarRows
+            rows={moves}
+            diverging
+            ariaLabel={`Price change over ${label}`}
+          />
+        ) : (
+          <p className="chart-empty">
+            The provider gave no price change for this window.
+          </p>
+        )}
+      </ChartCard>
+      {!compact && (
+        <>
+          <ChartCard
+            id="market-volume"
+            title="24h market volume"
+            description="Traded volume per pool, largest first. USD."
+            source={source}
+            table={<Table rows={volume} valueLabel="Volume, 24 hours" />}
           >
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={slices}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="62%"
-                  outerRadius="84%"
-                  paddingAngle={3}
-                  stroke="none"
-                >
-                  {slices.map((p, i) => (
-                    <Cell key={p.key} fill={palette[i % palette.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(v) =>
-                    usd(
-                      typeof v === "number"
-                        ? v
-                        : typeof v === "string"
-                          ? Number(v)
-                          : null,
-                    )
-                  }
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="donut-legend">
-            {slices.map((s, i) => (
-              <div key={s.key}>
-                <span
-                  className="donut-key"
-                  style={{ background: palette[i % palette.length] }}
-                />
-                <span>{s.name}</span>
-                <strong>{usd(s.value, { notation: "compact" })}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+            {volume.length ? (
+              <BarRows rows={volume} ariaLabel="24 hour volume by pool" />
+            ) : (
+              <p className="chart-empty">No volume data in this snapshot.</p>
+            )}
+          </ChartCard>
+          <ChartCard
+            id="market-liquidity"
+            title="Pool liquidity mix"
+            description="Liquidity per pool, deepest first. USD."
+            source={source}
+            table={<Table rows={liquidity} valueLabel="Liquidity" />}
+          >
+            {liquidity.length ? (
+              <BarRows rows={liquidity} ariaLabel="Liquidity by pool" />
+            ) : (
+              <p className="chart-empty">No liquidity data in this snapshot.</p>
+            )}
+          </ChartCard>
+        </>
+      )}
     </div>
   );
 }

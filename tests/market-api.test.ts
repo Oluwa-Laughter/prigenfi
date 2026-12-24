@@ -60,7 +60,7 @@ describe("real public EVM market feed boundary", () => {
       .mockResolvedValue({ ok: true, json: async () => ({ pairs: rows }) });
     vi.stubGlobal("fetch", fetchMock);
     const response = await GET(
-      new Request("http://localhost/api/markets?chain=base&q=ETH"),
+      new Request("http://localhost/api/markets?chain=base&q=PEPE"),
     );
     const body = await response.json();
     expect(response.status).toBe(200);
@@ -77,7 +77,7 @@ describe("real public EVM market feed boundary", () => {
     expect(body.pairs[0].baseAddress).toBe(contract);
     expect(body.pairs[0].pairAddress).toBe(pairAddress);
     expect(fetchMock.mock.calls[0][0]).toContain(
-      "api.dexscreener.com/latest/dex/search?q=ETH",
+      "api.dexscreener.com/latest/dex/search?q=PEPE",
     );
   });
   it("uses chain-specific token address lookup, never a guessed global pool", async () => {
@@ -125,7 +125,7 @@ describe("real public EVM market feed boundary", () => {
       },
     };
     const result = await searchPublicMarkets(
-      { chain: "bsc", query: "USDC" },
+      { chain: "bsc", query: "PEPE" },
       (async () =>
         fakeJson({
           pairs: [invalid, pool("solana", contract)],
@@ -147,5 +147,131 @@ describe("real public EVM market feed boundary", () => {
     );
     expect(response.status).toBe(503);
     expect((await response.json()).pairs).toEqual([]);
+  });
+});
+
+describe("Uniswap v4 and other 32-byte pool ids", () => {
+  const v4Pool = "0x" + "ab".repeat(32);
+  it("keeps v4 pools, labels them, and carries the provider's windows", async () => {
+    const row = {
+      ...pool("ethereum", v4Pool),
+      labels: ["v4"],
+      priceChange: { m5: 0.1, h1: -0.4, h6: 1.2, h24: 2.25 },
+      volume: { m5: 10, h1: 900, h6: 5000, h24: 50000 },
+      txns: { h24: { buys: 120, sells: 95 } },
+    };
+    const result = await searchPublicMarkets(
+      { chain: "ethereum", query: "PEPE" },
+      () => fakeJson({ pairs: [row] }),
+    );
+    expect(result.pairs).toHaveLength(1);
+    const [pair] = result.pairs;
+    expect(pair?.poolKind).toBe("pool-id");
+    expect(pair?.changes).toEqual({ m5: 0.1, h1: -0.4, h6: 1.2, h24: 2.25 });
+    expect(pair?.volumes.h1).toBe(900);
+    expect(pair?.txns24h).toEqual({ buys: 120, sells: 95 });
+  });
+  it("still rejects malformed ids and bad window values", async () => {
+    const rows = [
+      pool("ethereum", "0x" + "ab".repeat(31)),
+      pool("ethereum", "0x" + "zz".repeat(32)),
+      {
+        ...pool("ethereum", "0x" + "cd".repeat(32)),
+        priceChange: { h1: "not a number" },
+        volume: { h24: -5 },
+        txns: { h24: { buys: 1.5, sells: 2 } },
+      },
+    ];
+    const result = await searchPublicMarkets(
+      { chain: "ethereum", query: "PEPE" },
+      () => fakeJson({ pairs: rows }),
+    );
+    expect(result.pairs.map((p) => p.pairAddress)).toEqual([
+      "0x" + "cd".repeat(32),
+    ]);
+    const [pair] = result.pairs;
+    expect(pair?.changes.h1).toBeNull();
+    expect(pair?.volumes.h24).toBeNull();
+    expect(pair?.txns24h).toBeNull();
+  });
+  it("looks up a v4 pool by id", async () => {
+    const fetchMock = vi.fn(() =>
+      fakeJson({ pairs: [pool("ethereum", v4Pool)] }),
+    );
+    const result = await inspectPublicMarketPair(
+      { chain: "ethereum", pairAddress: v4Pool },
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(result.pair?.poolKind).toBe("pool-id");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `https://api.dexscreener.com/latest/dex/pairs/ethereum/${v4Pool}`,
+      expect.anything(),
+    );
+  });
+});
+
+describe("common symbols use the selected network's pools", () => {
+  const WETH = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
+  const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+  const USDT = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+  const row = (id: string, base: string, quote: string) => ({
+    chainId: "ethereum",
+    dexId: "uniswap",
+    url: "https://dexscreener.com/ethereum/" + id,
+    pairAddress: id,
+    baseToken: { address: base, name: "Base", symbol: "WETH" },
+    quoteToken: { address: quote, name: "Quote", symbol: "USD" },
+    priceUsd: "1500",
+    liquidity: { usd: 1000 },
+    volume: { h24: 10 },
+  });
+  const rows = [
+    row("0x" + "1".repeat(40), WETH, USDC),
+    row("0x" + "2".repeat(64), WETH, USDT),
+    row("0x" + "3".repeat(40), USDC, USDT), // does not include WETH
+  ];
+
+  it("maps ETH to WETH's address on Ethereum and keeps only its pools", async () => {
+    const calls: string[] = [];
+    const result = await searchPublicMarkets(
+      { chain: "ethereum", query: "eth" },
+      (async (url: string | URL | Request) => {
+        calls.push(String(url));
+        return fakeJson(rows);
+      }) as typeof fetch,
+    );
+    expect(calls).toEqual([
+      `https://api.dexscreener.com/token-pairs/v1/ethereum/${WETH}`,
+    ]);
+    expect(result.searchMethod).toBe("chain-known-token");
+    expect(result.pairs.map((p) => p.pairAddress)).toEqual([
+      "0x" + "1".repeat(40),
+      "0x" + "2".repeat(64),
+    ]);
+  });
+
+  it("filters a known pair query to pools with both tokens", async () => {
+    const result = await searchPublicMarkets(
+      { chain: "ethereum", query: "ETH/USDT" },
+      (async () => fakeJson(rows)) as typeof fetch,
+    );
+    expect(result.pairs.map((p) => p.pairAddress)).toEqual([
+      "0x" + "2".repeat(64),
+    ]);
+  });
+
+  it("falls back to the global search for unlisted symbols and networks", async () => {
+    const calls: string[] = [];
+    const request = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return fakeJson({ pairs: [] });
+    }) as typeof fetch;
+    await searchPublicMarkets({ chain: "ethereum", query: "PEPE" }, request);
+    await searchPublicMarkets({ chain: "base", query: "WBTC" }, request);
+    await searchPublicMarkets(
+      { chain: "ethereum", query: "ETH/PEPE" },
+      request,
+    );
+    expect(calls.every((c) => c.includes("/latest/dex/search?q="))).toBe(true);
   });
 });

@@ -224,6 +224,25 @@ test.describe("signed-in activity, notifications, webhook and owner home", () =>
       await expect(home).toHaveAttribute("data-owner-home", "ready");
       await expect(home.locator(".owner-home-tile")).toHaveCount(4);
       await expect(home).toContainText("Linked transactions");
+      // Agent activity chart: real seeded decisions, counts only.
+      const chart = page.getByRole("region", { name: "Agent activity" });
+      await expect(chart).toBeVisible();
+      const total = (label: string) =>
+        chart.locator(".chart-totals > div", { hasText: label }).locator("dd");
+      expect(Number(await total("Proposed").textContent())).toBeGreaterThan(0);
+      expect(
+        Number(await total("Approved by you").textContent()),
+      ).toBeGreaterThan(0);
+      expect(
+        Number(await total("Transactions you linked").textContent()),
+      ).toBeGreaterThan(0);
+      await expect(
+        chart.locator(".recharts-bar-rectangle").first(),
+      ).toBeVisible();
+      await expect(chart.locator(".chart-legend li")).toHaveCount(4);
+      await chart.getByText("Show as table").click();
+      await expect(chart.locator("tbody tr").first()).toBeVisible();
+      await expect(chart).not.toContainText("$");
       await expectNoOverflow(page, `/dashboard signed in at ${width}px`);
       expect(
         await page.evaluate(

@@ -13,6 +13,8 @@
     "./confidential-session-review": "./src/confidential-session-review.ts",
     "./market-research": "./src/market-research.ts",
     "./market-integrity": "./src/market-integrity.ts",
+    "./market-history": "./src/market-history.ts",
+    "./market-tokens": "./src/market-tokens.ts",
     "./agent-research-scope": "./src/agent-research-scope.ts",
     "./erc7579-assessment": "./src/erc7579-assessment.ts",
     "./session-permission": "./src/session-permission.ts",

@@ -307,16 +307,20 @@ export function MarketFeedView({
             {feed?.fetchedAt
               ? " · " + new Date(feed.fetchedAt).toLocaleString()
               : ""}
-            . Symbol searches use a globally limited provider result set;
-            contract-address searches query your selected network directly. Data
-            may be delayed or manipulated. Integrity screens use conservative
-            research policy thresholds, not predicted returns or proof of token
-            safety. Research only; no trades or private execution are performed
-            from this table.
+            .{" "}
+            {feed?.searchMethod === "global-symbol"
+              ? "This symbol isn't on PrigenFi's short list of common tokens, so the provider's global top 30 was filtered to this network. Search a token contract address for this network's full set."
+              : "Pools for this token on the selected network."}{" "}
+            Data may be delayed or manipulated. Integrity screens use
+            conservative research policy thresholds, not predicted returns or
+            proof of token safety. Research only; no trades or private execution
+            are performed from this table.
           </div>
           <MarketCharts
             pairs={data}
             network={feed?.network ?? "Selected EVM network"}
+            fetchedAt={feed?.fetchedAt}
+            compact={compact}
           />
         </>
       )}

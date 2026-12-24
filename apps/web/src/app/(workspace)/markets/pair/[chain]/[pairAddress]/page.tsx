@@ -4,10 +4,12 @@ import { ArrowLeft, ArrowUpRight, ShieldAlert } from "lucide-react";
 import {
   inspectPublicMarketPair,
   marketPairLookupSchema,
+  poolIdKind,
 } from "@prigenfi/shared/market-research";
 import { assessMarketIntegrity } from "@prigenfi/shared/market-integrity";
 import { priceUsd, usd } from "@/lib/markets";
 import { WatchlistToggle } from "@/components/workspace/watchlist-toggle";
+import { PriceHistoryChart } from "@/components/workspace/price-history-chart";
 
 export const metadata = { title: "Onchain pair research | PrigenFi" };
 export const dynamic = "force-dynamic";
@@ -63,7 +65,10 @@ export default async function MarketPairPage({
           <span className="ws-source-mark">Source: DEX Screener</span>
         </div>
         <p className="pair-contract-identity">
-          Pool address: <code>{pairAddress}</code>
+          {poolIdKind(pairAddress) === "pool-id"
+            ? "Pool id (Uniswap v4 style, not a contract)"
+            : "Pool address"}
+          : <code>{pairAddress}</code>
         </p>
         {!pair ? (
           <div className="insight-empty" role="status">
@@ -94,6 +99,14 @@ export default async function MarketPairPage({
                     : `${pair.change24h.toFixed(2)}%`}
                 </strong>
               </div>
+              <div>
+                <span>Reported trades, 24h (buys / sells)</span>
+                <strong>
+                  {pair.txns24h
+                    ? `${pair.txns24h.buys.toLocaleString("en-US")} / ${pair.txns24h.sells.toLocaleString("en-US")}`
+                    : "Unavailable"}
+                </strong>
+              </div>
             </div>
             <p className="pair-evidence-meta">
               DEX: {pair.dex} · Retrieved:{" "}
@@ -115,6 +128,14 @@ export default async function MarketPairPage({
           </>
         )}
       </section>
+      {pair && (
+        <PriceHistoryChart
+          chain={chain}
+          pairAddress={pairAddress}
+          base={pair.base}
+          baseAddress={pair.baseAddress}
+        />
+      )}
       <section
         className="pair-integrity"
         aria-labelledby="pair-integrity-heading"

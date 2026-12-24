@@ -6,7 +6,8 @@
 - **Phase 2 (first live agent run): done.** See `BUILD_STATUS.md` (December 23–24). Key and OAuth revocation on pause still needs one live run with a real key or grant.
 - **Phase 3 (first in-app deposit): partial, paused by the owner.** Join, auto-linked evidence, final reconciliation and the `batch-finalized` notification are proven. **Owner, when ready:** sign in on My agents, link claim `0x07c047913e035d285193820fa49a130288af46d08383d49c5e29fe72d4d5f0c4` (step Claim) from the proposal inbox if the proposal is still approved, then redeem through `/vaults` and follow the redeem batch to its claim.
 - **Phase 4 (launch preparation): done except legal review.** Health and readiness, redacted logs, optional error reporting, migration 0014, draft legal pages, first-time path, `LAUNCH_CHECKLIST.md` and a local rehearsal are done. **Owner:** have a lawyer review the three draft legal pages.
-- **Next engineering fix:** accept Uniswap v4 pool ids (32 bytes) from DEX Screener in market search, pair pages and saved markets (needs migration 0015 for the saved-markets check constraint). Until then Ethereum search for symbols such as ETH can show no pairs.
+- **Market data and charts (2026-12-24): done.** v4 pool ids (migration 0015), chain-specific search for common symbols, price windows, market movement and price-history charts, and an agent activity chart. **Operators:** apply migration 0015 before deploying this version.
+- **Market data, next:** a second independent price source to cross-check DEX Screener and GeckoTerminal; widen the common-token list only with the same provider check; trade and P&L charts only once execution and accounting exist.
 - **Phases 5 and 6:** not started. Phase 5 needs the owner's explicit yes to each hosted resource.
 
 ## Post-quantum and licensing — December 23, 2026

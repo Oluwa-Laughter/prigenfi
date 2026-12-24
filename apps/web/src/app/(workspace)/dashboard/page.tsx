@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { MarketFeedView } from "@/components/workspace/market-feed";
 import { WorkspaceOverview } from "@/components/workspace/overview-state";
 import { OwnerHome } from "@/components/workspace/owner-home";
+import { AgentActivityChart } from "@/components/workspace/agent-activity-chart";
 import { GettingStarted } from "@/components/workspace/getting-started";
 
 export const metadata = { title: "Overview" };
@@ -24,6 +25,7 @@ export default function Overview() {
       </div>
       <GettingStarted />
       <OwnerHome />
+      <AgentActivityChart />
       <WorkspaceOverview />
       <div className="ws-section-row">
         <div>

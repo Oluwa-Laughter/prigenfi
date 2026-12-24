@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownTokenQuery } from "./market-tokens";
 
 /** Provider-specific search identifiers; these are research scopes, not Zama deployments. */
 export const publicMarketNetworks = [
@@ -26,14 +27,34 @@ export const marketSearchSchema = z
     query: marketQuerySchema,
   })
   .strict();
+/**
+ * A pool is identified by its contract address (20 bytes) or, for Uniswap v4
+ * and other singleton-pool designs, by a 32-byte pool id that is not a
+ * contract. Token addresses are always 20 bytes.
+ */
+export const pairIdPattern = /^0x(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$/;
+export function poolIdKind(pairAddress: string): "address" | "pool-id" {
+  return pairAddress.length === 66 ? "pool-id" : "address";
+}
 export const marketPairLookupSchema = z
   .object({
     chain: marketNetworkSchema,
-    pairAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+    pairAddress: z.string().regex(pairIdPattern),
   })
   .strict();
 
 const addressPattern = /^0x[a-fA-F0-9]{40}$/;
+// Window values are cleaned one by one, so a single odd value shows as
+// unavailable instead of dropping the whole pool.
+const windowNumbers = z
+  .object({
+    m5: z.unknown(),
+    h1: z.unknown(),
+    h6: z.unknown(),
+    h24: z.unknown(),
+  })
+  .partial();
+const txnCounts = z.object({ buys: z.unknown(), sells: z.unknown() }).partial();
 const tokenSchema = z
   .object({
     address: z.string(),
@@ -50,12 +71,21 @@ const pairSchema = z
     quoteToken: tokenSchema,
     priceNative: z.string().nullish(),
     priceUsd: z.string().nullish(),
-    priceChange: z.object({ h24: z.number().optional() }).nullish(),
+    priceChange: windowNumbers.nullish(),
+    txns: z.object({ h24: txnCounts.nullish() }).partial().nullish(),
     pairCreatedAt: z.number().optional().nullable(),
     liquidity: z.object({ usd: z.number().optional() }).nullish(),
-    volume: z.object({ h24: z.number().optional() }).nullish(),
+    volume: windowNumbers.nullish(),
   })
   .passthrough();
+
+/** Price change in percent over the provider's rolling windows. */
+export type PriceChangeWindows = {
+  m5: number | null;
+  h1: number | null;
+  h6: number | null;
+  h24: number | null;
+};
 
 export type MarketPair = {
   chain: string;
@@ -73,6 +103,14 @@ export type MarketPair = {
   liquidityUsd: number | null;
   volume24hUsd: number | null;
   pairCreatedAtMs: number | null;
+  /** "pool-id" for 32-byte singleton pool ids (e.g. Uniswap v4). */
+  poolKind: "address" | "pool-id";
+  /** Rolling-window price changes from the provider; null when omitted. */
+  changes: PriceChangeWindows;
+  /** Rolling-window USD volume from the provider; null when omitted. */
+  volumes: PriceChangeWindows;
+  /** Buy and sell transaction counts over 24 h; null when omitted. */
+  txns24h: { buys: number; sells: number } | null;
 };
 export type MarketFeed = {
   source: "DEX Screener";
@@ -83,13 +121,40 @@ export type MarketFeed = {
   fetchedAt: string;
   query: string;
   privateTradingAvailable: false;
-  searchMethod: "global-symbol" | "chain-token-address";
+  searchMethod: "global-symbol" | "chain-token-address" | "chain-known-token";
   pairs: MarketPair[];
 };
 
 function finiteNonnegative(value: number | undefined) {
   return value !== undefined && Number.isFinite(value) && value >= 0
     ? value
+    : null;
+}
+function finiteNumber(value: number | undefined) {
+  return value !== undefined && Number.isFinite(value) ? value : null;
+}
+function asNumber(value: unknown) {
+  return typeof value === "number" ? value : undefined;
+}
+function windows(
+  input: z.infer<typeof windowNumbers> | null | undefined,
+  clean: (value: number | undefined) => number | null,
+): PriceChangeWindows {
+  return {
+    m5: clean(asNumber(input?.m5)),
+    h1: clean(asNumber(input?.h1)),
+    h6: clean(asNumber(input?.h6)),
+    h24: clean(asNumber(input?.h24)),
+  };
+}
+function txnPair(input: z.infer<typeof txnCounts> | null | undefined) {
+  const buys = input?.buys;
+  const sells = input?.sells;
+  return Number.isSafeInteger(buys) &&
+    Number.isSafeInteger(sells) &&
+    (buys as number) >= 0 &&
+    (sells as number) >= 0
+    ? { buys: buys as number, sells: sells as number }
     : null;
 }
 function validPrice(value: string | null | undefined) {
@@ -113,7 +178,9 @@ function cleanProviderName(input: string, max: number) {
 }
 /** Read a bounded provider response. Production fetch has a ReadableStream;
  * allow the json-only test adapter solely in deterministic unit tests. */
-async function boundedProviderJson(response: Response): Promise<unknown> {
+export async function boundedProviderJson(
+  response: Response,
+): Promise<unknown> {
   const limit = 1024 * 1024;
   const length = response.headers?.get("content-length");
   if (length && Number(length) > limit)
@@ -168,7 +235,7 @@ function extractPairs(
     const pair = result.data;
     if (
       pair.chainId !== chain ||
-      !addressPattern.test(pair.pairAddress) ||
+      !pairIdPattern.test(pair.pairAddress) ||
       !addressPattern.test(pair.baseToken.address) ||
       !addressPattern.test(pair.quoteToken.address) ||
       (requiredTokenAddress !== undefined &&
@@ -181,7 +248,7 @@ function extractPairs(
     const key = pair.pairAddress.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const change = pair.priceChange?.h24;
+    const change = asNumber(pair.priceChange?.h24);
     output.push({
       chain,
       pairAddress: pair.pairAddress,
@@ -200,7 +267,7 @@ function extractPairs(
       change24h:
         change !== undefined && Number.isFinite(change) ? change : null,
       liquidityUsd: finiteNonnegative(pair.liquidity?.usd),
-      volume24hUsd: finiteNonnegative(pair.volume?.h24),
+      volume24hUsd: finiteNonnegative(asNumber(pair.volume?.h24)),
       pairCreatedAtMs:
         pair.pairCreatedAt !== undefined &&
         pair.pairCreatedAt !== null &&
@@ -208,12 +275,26 @@ function extractPairs(
         pair.pairCreatedAt > 0
           ? pair.pairCreatedAt
           : null,
+      poolKind: poolIdKind(pair.pairAddress),
+      changes: windows(pair.priceChange, finiteNumber),
+      volumes: windows(pair.volume, finiteNonnegative),
+      txns24h: txnPair(pair.txns?.h24),
     });
     // The provider returns at most 30 pools for one token, in no useful order;
     // keep them all so the deepest pool is never dropped.
     if (output.length === (requiredTokenAddress ? 30 : 24)) break;
   }
   return output;
+}
+
+function keepCounterpart(pairs: MarketPair[], counterpart?: string) {
+  if (!counterpart) return pairs;
+  const other = counterpart.toLowerCase();
+  return pairs.filter(
+    (pair) =>
+      pair.baseAddress.toLowerCase() === other ||
+      pair.quoteAddress.toLowerCase() === other,
+  );
 }
 
 function network(chain: z.infer<typeof marketNetworkSchema>) {
@@ -229,8 +310,12 @@ export async function searchPublicMarkets(
   const { chain, query } = marketSearchSchema.parse(input);
   const source = network(chain);
   const addressSearch = addressPattern.test(query);
-  const endpoint = addressSearch
-    ? `https://api.dexscreener.com/token-pairs/v1/${chain}/${query}`
+  // A common symbol maps to its listed address on this network, so the
+  // search returns this network's pools rather than a global top 30.
+  const known = addressSearch ? null : knownTokenQuery(chain, query);
+  const token = addressSearch ? query : known?.token;
+  const endpoint = token
+    ? `https://api.dexscreener.com/token-pairs/v1/${chain}/${token}`
     : "https://api.dexscreener.com/latest/dex/search?q=" +
       encodeURIComponent(query);
   const response = await request(endpoint, {
@@ -248,8 +333,12 @@ export async function searchPublicMarkets(
     query,
     fetchedAt: new Date().toISOString(),
     privateTradingAvailable: false,
-    searchMethod: addressSearch ? "chain-token-address" : "global-symbol",
-    pairs: extractPairs(raw, chain, addressSearch ? query : undefined),
+    searchMethod: addressSearch
+      ? "chain-token-address"
+      : known
+        ? "chain-known-token"
+        : "global-symbol",
+    pairs: keepCounterpart(extractPairs(raw, chain, token), known?.counterpart),
   };
 }
 

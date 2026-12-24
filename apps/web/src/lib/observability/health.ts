@@ -34,6 +34,12 @@ export const WORKER_STALE_SECONDS = 300;
 export const QUEUE_LAG_SECONDS = 300;
 /** The newest table; its absence means migrations are behind the code. */
 export const LATEST_SCHEMA_TABLE = "prigenfi_worker_heartbeats";
+/** Migration 0015 widened saved-market pool ids to 66 characters. */
+export const LATEST_SCHEMA_COLUMN = {
+  table: "prigenfi_market_watchlist",
+  column: "pair_address",
+  length: 66,
+} as const;
 
 type Sql = ReturnType<typeof agentDb>;
 export type ReadinessDeps = {
@@ -96,7 +102,11 @@ export async function readinessReport(
         try {
           const [schema] = await within(
             sql<{ present: boolean }[]>`
-              SELECT to_regclass(${LATEST_SCHEMA_TABLE}) IS NOT NULL AS present`,
+              SELECT to_regclass(${LATEST_SCHEMA_TABLE}) IS NOT NULL
+                AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name=${LATEST_SCHEMA_COLUMN.table}
+                    AND column_name=${LATEST_SCHEMA_COLUMN.column}
+                    AND character_maximum_length=${LATEST_SCHEMA_COLUMN.length}) AS present`,
             timeout,
           );
           const current = schema?.present === true;

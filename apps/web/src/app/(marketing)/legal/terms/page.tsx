@@ -48,9 +48,9 @@ export default function Terms() {
       <p>
         Vaults are run by named third-party curators. Deposits settle through
         batchers and keepers operated by Zama and those partners, and market
-        data comes from DEX Screener. PrigenFi does not control these services
-        and is not responsible for their availability, settlement times or
-        results. See the{" "}
+        data comes from DEX Screener and GeckoTerminal. PrigenFi does not
+        control these services and is not responsible for their availability,
+        settlement times or results. See the{" "}
         <Link href="/legal/risk-disclosure">risk disclosure</Link>.
       </p>
       <h2>No warranty</h2>
