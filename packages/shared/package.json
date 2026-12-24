@@ -29,7 +29,8 @@
     "./owner-mandate": "./src/owner-mandate.ts",
     "./runtime-agent": "./src/runtime-agent.ts",
     "./privacy-posture": "./src/privacy-posture.ts",
-    "./tx-reconciliation": "./src/tx-reconciliation.ts"
+    "./tx-reconciliation": "./src/tx-reconciliation.ts",
+    "./mainnet-gate": "./src/mainnet-gate.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
