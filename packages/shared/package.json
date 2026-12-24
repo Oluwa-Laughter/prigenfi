@@ -30,7 +30,8 @@
     "./runtime-agent": "./src/runtime-agent.ts",
     "./privacy-posture": "./src/privacy-posture.ts",
     "./tx-reconciliation": "./src/tx-reconciliation.ts",
-    "./mainnet-gate": "./src/mainnet-gate.ts"
+    "./mainnet-gate": "./src/mainnet-gate.ts",
+    "./vault-realized-yield": "./src/vault-realized-yield.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
