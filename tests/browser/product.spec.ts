@@ -197,8 +197,8 @@ for (const width of [1440, 390]) {
         page.getByRole("heading", { name: "Pool liquidity mix" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("link", { name: "New agent mandate" }),
-      ).toBeVisible();
+        page.getByRole("link", { name: "Set your mandate" }),
+      ).toHaveAttribute("href", "/settings#agent-mandate");
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -256,7 +256,10 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
         "Different markets.",
       );
-      await page.getByRole("link", { name: "Create mandate" }).first().click();
+      await page
+        .getByRole("link", { name: "Write agent instructions" })
+        .first()
+        .click();
       await expect(page).toHaveURL(/\/agents\?strategy=all/);
       await expect(
         page.getByRole("heading", {
@@ -275,7 +278,7 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole("button", { name: "Save research profile" }),
       ).toHaveCount(0);
-      await page.getByText("Preview the complete confidential mandate").click();
+      await page.getByText("Preview the full instructions").click();
       await expect(page.locator(".brief-preview pre")).toContainText(
         "All Ethereum markets",
       );
@@ -288,7 +291,7 @@ for (const width of [1440, 390]) {
         "Connect an agent to PrigenFi.",
       );
       await expect(
-        page.getByRole("heading", { name: "One endpoint. Your own agent." }),
+        page.getByRole("heading", { name: "Which agent do you use?" }),
       ).toBeVisible();
       await expect(page.locator("main#main")).toContainText(
         "No repository checkout",
@@ -299,12 +302,21 @@ for (const width of [1440, 390]) {
         }),
       ).toBeVisible();
       await expect(page.locator(".agent-skill-card")).toHaveCount(6);
-      await page.getByRole("button", { name: "Claude", exact: true }).click();
-      await expect(
-        page.getByRole("button", { name: "Claude", exact: true }),
-      ).toHaveAttribute("aria-pressed", "true");
-      await page.getByRole("button", { name: "Other MCP hosts" }).click();
-      await page.getByRole("button", { name: "Codex", exact: true }).click();
+      for (const client of [
+        "Claude",
+        "Claude Code",
+        "ChatGPT",
+        "VS Code",
+        "Gemini CLI",
+        "Any MCP client",
+        "Codex",
+      ]) {
+        const radio = page.getByRole("radio", {
+          name: new RegExp(`^${client} \\(`),
+        });
+        await radio.check();
+        await expect(radio).toBeChecked();
+      }
       const connection = await page.request.get("/api/mcp/connect");
       expect(connection.status()).toBe(200);
       const connectionData = await connection.json();
@@ -315,7 +327,7 @@ for (const width of [1440, 390]) {
         );
       } else {
         await expect(page.locator("main#main")).toContainText(
-          "Public hosted research is not enabled",
+          "Public research over MCP is not switched on",
         );
       }
       const skillManifest = await page.request.get("/skills/index.json");

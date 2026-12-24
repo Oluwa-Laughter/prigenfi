@@ -2,7 +2,12 @@
 
 ## Master D — December 23, 2026
 
-- **Phase 1 (local setup): done.** All checks pass; the development database is backed up and migrated to 0013. **Owner:** in `apps/web/.env.local` set `PRIGENFI_AUTH_CHAIN_ID=11155111` and `PRIGENFI_AUTH_RPC_URL` to an https Sepolia RPC, then `pnpm env:check --file apps/web/.env.local` must show `OK` on every `sepolia/` line.
+- **Phase 1 (local setup): done.** Sepolia sign-in configured by the owner.
+- **Phase 2 (first live agent run): done.** See `BUILD_STATUS.md` (December 23–24). Key and OAuth revocation on pause still needs one live run with a real key or grant.
+- **Phase 3 (first in-app deposit): partial, paused by the owner.** Join, auto-linked evidence, final reconciliation and the `batch-finalized` notification are proven. **Owner, when ready:** sign in on My agents, link claim `0x07c047913e035d285193820fa49a130288af46d08383d49c5e29fe72d4d5f0c4` (step Claim) from the proposal inbox if the proposal is still approved, then redeem through `/vaults` and follow the redeem batch to its claim.
+- **Phase 4 (launch preparation): partial.** Health and readiness, redacted logs, optional error reporting, migration 0014, draft legal pages, first-time path, `LAUNCH_CHECKLIST.md` and a local rehearsal are done. **Still to do:** repeat the rehearsal's readiness check with a working network (it ran `degraded` during an outage); lawyer review of the legal drafts.
+- **Next engineering fix:** accept Uniswap v4 pool ids (32 bytes) from DEX Screener in market search, pair pages and saved markets (needs migration 0015 for the saved-markets check constraint). Until then Ethereum search for symbols such as ETH can show no pairs.
+- **Phases 5 and 6:** not started. Phase 5 needs the owner's explicit yes to each hosted resource.
 
 ## Post-quantum and licensing — December 23, 2026
 

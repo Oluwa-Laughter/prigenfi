@@ -14,6 +14,8 @@ import { marketDomains } from "@prigenfi/shared/confidential-policy";
 import Link from "next/link";
 import { AgentIdentityKey, type IdentityKey } from "./agent-identity-key";
 import { SESSION_CHANGED_EVENT } from "./proposals-inbox";
+import { ClientSetup } from "@/components/agent-connection-guide";
+import { MCP_CLIENTS, type McpClientId } from "@/lib/mcp-clients";
 
 type Owner = { authenticated: true; address: string; chainId: number };
 type AgentProfile = {
@@ -64,7 +66,8 @@ export function AgentAccounts() {
   } | null>(null);
   const [error, setError] = useState("");
   const [label, setLabel] = useState("");
-  const [host, setHost] = useState<"codex" | "claude" | "other">("codex");
+  const [host, setHost] = useState<"codex" | "claude" | "other">("claude");
+  const [keyClient, setKeyClient] = useState<McpClientId>("claude-code");
   const [networks, setNetworks] = useState<string[]>([]);
   const [markets, setMarkets] = useState<string[]>([]);
   const [durationDays, setDurationDays] = useState<1 | 7 | 30>(7);
@@ -376,9 +379,11 @@ export function AgentAccounts() {
                 value={host}
                 onChange={(e) => setHost(e.target.value as typeof host)}
               >
+                <option value="claude">Claude or Claude Code</option>
                 <option value="codex">Codex</option>
-                <option value="claude">Claude</option>
-                <option value="other">Another MCP host</option>
+                <option value="other">
+                  Another MCP client (ChatGPT, VS Code, Gemini CLI, Cursor…)
+                </option>
               </select>
             </label>
             <fieldset>
@@ -546,12 +551,27 @@ export function AgentAccounts() {
                             >
                               Copy key
                             </button>
-                            <p>
-                              Set the environment variable{" "}
-                              <code>PRIGENFI_MCP_TOKEN</code> securely on your
-                              own device, then register the endpoint with Codex:
-                            </p>
-                            <code className="agent-account-mcp-command">{`codex mcp add prigenfi-profile --url ${oneTimeConnection.endpoint} --bearer-token-env-var PRIGENFI_MCP_TOKEN`}</code>
+                            <label>
+                              Set up in{" "}
+                              <select
+                                value={keyClient}
+                                onChange={(e) =>
+                                  setKeyClient(e.target.value as McpClientId)
+                                }
+                              >
+                                {MCP_CLIENTS.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <ClientSetup
+                              client={keyClient}
+                              access="owner"
+                              url={oneTimeConnection.endpoint}
+                              oauth={false}
+                            />
                             <p>
                               Expires{" "}
                               {new Date(
@@ -617,7 +637,7 @@ export function AgentAccounts() {
       )}
       <div className="agent-account-footer">
         <Link href="/agents/connect">
-          Connect Codex through MCP <ArrowUpRight size={16} />
+          Connect your agent through MCP <ArrowUpRight size={16} />
         </Link>
         <span>
           Agent profile ≠ connected runtime ≠ wallet spending authority

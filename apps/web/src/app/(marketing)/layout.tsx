@@ -19,6 +19,9 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             <Link href="/docs">For developers</Link>
             <Link href="/dashboard">Open PrigenFi</Link>
             <a href="/third-party-licenses.txt">Open-source licences</a>
+            <Link href="/legal/terms">Terms (draft)</Link>
+            <Link href="/legal/privacy-policy">Privacy policy (draft)</Link>
+            <Link href="/legal/risk-disclosure">Risk disclosure (draft)</Link>
           </nav>
           <p className="footer-disclosure">
             Ethereum Sepolia preview. Assets are unbacked test tokens. Automated

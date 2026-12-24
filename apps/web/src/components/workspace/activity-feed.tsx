@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useConnection } from "wagmi";
 import { type OwnerPhase, useOwnerJson } from "./use-owner-json";
+import { vaultName } from "@/lib/vault-names";
 
 type ChainStatus =
   "unchecked" | "missing" | "reorged" | "failed" | "confirmed" | "final";
@@ -208,7 +209,7 @@ export function NotificationCenter() {
               <span className="activity-when">{time(n.createdAt)}</span>
               <strong>{n.title}</strong>
               <span className="activity-detail">
-                {n.payload.vaultId ? `Vault ${n.payload.vaultId}` : null}
+                {n.payload.vaultId ? vaultName(n.payload.vaultId) : null}
                 {n.payload.batchId ? ` · batch ${n.payload.batchId}` : null}
                 {n.payload.proposalId ? (
                   <>
@@ -431,7 +432,7 @@ export function ActivityFeed() {
                 <strong>
                   {ACTION[item.action] ?? item.action}{" "}
                   {item.proposalKind === "confidential-vault-deposit"
-                    ? `a vault deposit proposal${item.vaultId ? ` (${item.vaultId})` : ""}`
+                    ? `a vault deposit proposal${item.vaultId ? ` (${vaultName(item.vaultId)})` : ""}`
                     : "a research proposal"}
                 </strong>
                 <span className="activity-detail">
@@ -443,7 +444,7 @@ export function ActivityFeed() {
                 <span className="activity-when">{time(item.at)}</span>
                 <strong>
                   {STEP[item.step] ?? item.step} transaction linked
-                  {item.vaultId ? ` (${item.vaultId})` : ""}
+                  {item.vaultId ? ` (${vaultName(item.vaultId)})` : ""}
                 </strong>
                 <span className="activity-detail">
                   <a

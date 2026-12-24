@@ -24,10 +24,12 @@ export default function Docs() {
         </p>
         <p>
           Open the <Link href="/agents/connect">connection desk</Link> for the
-          actual endpoint status, copyable Codex setup, Claude connector
-          instructions and six downloadable Agent Skills-standard files.
+          actual endpoint status, step-by-step setup for Claude, Claude Code,
+          ChatGPT, Codex, VS Code, Gemini CLI and other MCP clients, and six
+          downloadable Agent Skills-standard files.
         </p>
-        <pre className="code-panel">{`# Example only — use the actual enabled URL shown in your connection desk
+        <pre className="code-panel">{`# Examples only — use the actual enabled URL shown in your connection desk
+claude mcp add --transport http prigenfi-public https://YOUR_PRIGENFI_DOMAIN/api/mcp/public
 codex mcp add prigenfi-public --url https://YOUR_PRIGENFI_DOMAIN/api/mcp/public`}</pre>
         <p>
           The public MCP has five research/availability tools, never keys or

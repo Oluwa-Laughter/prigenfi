@@ -254,6 +254,15 @@ export function WorkspaceChrome({ children }: { children: ReactNode }) {
         </header>
         <div className="ws-content">
           <main id="main">{children}</main>
+          <footer className="ws-footer">
+            <span>Sepolia testnet preview. Unbacked test assets only.</span>
+            <nav aria-label="Legal">
+              <Link href="/legal/terms">Terms</Link>
+              <Link href="/legal/privacy-policy">Privacy policy</Link>
+              <Link href="/legal/risk-disclosure">Risk disclosure</Link>
+              <a href="/third-party-licenses.txt">Licences</a>
+            </nav>
+          </footer>
         </div>
       </div>
     </div>

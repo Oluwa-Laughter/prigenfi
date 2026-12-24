@@ -10,6 +10,8 @@ import {
   Link2,
   RefreshCw,
 } from "lucide-react";
+import { vaultName } from "@/lib/vault-names";
+import { SignInPrompt } from "./sign-in-prompt";
 import { useOwnerJson } from "./use-owner-json";
 
 type Summary = {
@@ -43,16 +45,21 @@ export function OwnerHome() {
         className="owner-home"
         data-owner-home={phase}
         aria-label="Needs your attention"
+        // Without a wallet the Get started path already says what to do.
+        hidden={phase === "connect"}
       >
-        <p className="activity-empty">
-          {phase === "connect"
-            ? "Connect and sign in to see what needs your attention."
-            : phase === "loading"
+        {phase === "connect" || phase === "sign-in" ? (
+          <SignInPrompt
+            phase={phase}
+            what="see proposals, notifications and your deposits"
+          />
+        ) : (
+          <p className="activity-empty">
+            {phase === "loading"
               ? "Checking your proposals and transactions…"
-              : phase === "sign-in"
-                ? "Sign in through My agents to see your proposals, notifications and linked transactions."
-                : "Your proposals and notifications are unavailable right now. Nothing is shown in their place."}
-        </p>
+              : "Your proposals and notifications are unavailable right now. Nothing is shown in their place."}
+          </p>
+        )}
       </section>
     );
   const s = data.summary;
@@ -117,7 +124,7 @@ export function OwnerHome() {
           {s.pausedVaults.map((v) => (
             <li key={v.vaultId}>
               <CircleAlert size={16} aria-hidden="true" /> Deposits to{" "}
-              {v.vaultId} are paused (checked on chain).
+              {vaultName(v.vaultId)} are paused (checked on chain).
             </li>
           ))}
           {s.staleResearchProposals > 0 && (

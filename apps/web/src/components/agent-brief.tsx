@@ -140,11 +140,11 @@ export function AgentBrief() {
     try {
       await navigator.clipboard.writeText(mandate);
       setFeedback(
-        "Private-only research mandate copied. No permissions were granted and no trading agent was started.",
+        "Instructions copied. Paste them into your agent. Nothing was granted and no agent was started.",
       );
     } catch {
       setFeedback(
-        "Clipboard access is blocked. Expand the preview to copy the mandate.",
+        "Clipboard access is blocked. Open the preview below to copy the instructions.",
       );
     }
   }
@@ -163,9 +163,9 @@ export function AgentBrief() {
             Tell your agent what you want to achieve.
           </h2>
           <p>
-            Write your own objective and choose the ecosystems to study. Your
-            agent host can interpret the goal through MCP, but no model can
-            grant itself access to your money.
+            Write a goal for an agent you run yourself, then copy it into that
+            agent. This is not your mandate: the limits PrigenFi enforces are
+            set in Safety &amp; settings.
           </p>
         </div>
         <span className="brief-chip">
@@ -259,8 +259,8 @@ export function AgentBrief() {
         <div>
           <strong>
             {valid && readiness.acceptedAsResearch
-              ? "Research mandate ready. Confidential execution is not yet available."
-              : "Complete the mandate to check its research scope."}
+              ? "Instructions ready. Confidential execution is not available yet."
+              : "Fill in the fields to check the research scope."}
           </strong>
           <p>
             Private-only is mandatory. No verified confidential trading venue or
@@ -291,7 +291,7 @@ export function AgentBrief() {
             ) : (
               <ClipboardCopy size={16} />
             )}{" "}
-            Copy private mandate
+            Copy instructions
           </button>
         </div>
       </div>
@@ -301,7 +301,7 @@ export function AgentBrief() {
         </p>
       )}
       <details className="brief-preview">
-        <summary>Preview the complete confidential mandate</summary>
+        <summary>Preview the full instructions</summary>
         <pre>{mandate}</pre>
       </details>
     </section>

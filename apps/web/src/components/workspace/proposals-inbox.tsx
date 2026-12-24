@@ -303,6 +303,7 @@ export function ProposalsInbox() {
 
   return (
     <section
+      id="agent-proposals"
       className="agent-account-section proposals-inbox"
       aria-labelledby="proposals-inbox-heading"
     >

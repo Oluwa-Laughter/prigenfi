@@ -10,9 +10,9 @@ export default function ConnectAgentPage() {
           <p className="ws-kicker">Developer and user connection</p>
           <h1>Connect an agent to PrigenFi.</h1>
           <p className="ws-page-subtitle">
-            Connect Codex, Claude or another agent to hosted onchain research
-            without cloning source code. Add downloadable research skills.
-            Trading, signing and confidential execution remain disabled.
+            Use the agent you already have: Claude, ChatGPT, Codex, VS Code,
+            Gemini CLI or any client that speaks MCP. Agents get research tools
+            only; they can never sign, trade or see balances.
           </p>
         </div>
         <span className="ws-source-mark">

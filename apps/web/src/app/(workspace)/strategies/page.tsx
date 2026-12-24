@@ -104,8 +104,8 @@ export default function StrategiesPage() {
             <p className="strategy-text">{s.text}</p>
             <div className="strategy-tile-footer">
               <span>Research first · No auto-execution</span>
-              <Link href={"/agents?strategy=" + s.id}>
-                Create mandate <ArrowUpRight size={17} />
+              <Link href={"/agents?strategy=" + s.id + "#agent-brief"}>
+                Write agent instructions <ArrowUpRight size={17} />
               </Link>
             </div>
           </article>

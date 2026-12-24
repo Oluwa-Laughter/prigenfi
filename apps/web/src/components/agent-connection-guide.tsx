@@ -14,8 +14,13 @@ import {
   Terminal,
 } from "lucide-react";
 import skillIndex from "../../public/skills/index.json";
+import {
+  MCP_CLIENTS,
+  type McpAccess,
+  type McpClientId,
+  mcpSetup,
+} from "@/lib/mcp-clients";
 
-type Host = "codex" | "claude" | "other";
 type ConnectionStatus = {
   publicResearch: {
     enabled: boolean;
@@ -76,7 +81,7 @@ function CopyButton({
     </button>
   );
 }
-function Command({ code, label }: { code: string; label: string }) {
+export function Command({ code, label }: { code: string; label: string }) {
   return (
     <div className="agent-command">
       <code>{code}</code>
@@ -84,8 +89,40 @@ function Command({ code, label }: { code: string; label: string }) {
     </div>
   );
 }
+export function ClientSetup({
+  client,
+  access,
+  url,
+  oauth,
+}: {
+  client: McpClientId;
+  access: McpAccess;
+  url: string;
+  oauth: boolean;
+}) {
+  const setup = mcpSetup(client, access, url, { oauth });
+  const name = MCP_CLIENTS.find((c) => c.id === client)?.name ?? "your client";
+  return (
+    <div className="agent-client-setup">
+      <p className="agent-connect-inline-label">Set up in {name}</p>
+      <ol className="agent-client-steps">
+        {setup.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      {setup.snippet && (
+        <Command
+          code={setup.snippet.code}
+          label={`Copy ${setup.snippet.label}`}
+        />
+      )}
+      {setup.note && <p className="agent-client-note">{setup.note}</p>}
+    </div>
+  );
+}
+
 export function AgentConnectionGuide() {
-  const [host, setHost] = useState<Host>("codex");
+  const [host, setHost] = useState<McpClientId>("claude");
   const [origin, setOrigin] = useState("");
   const [status, setStatus] = useState<ConnectionStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -110,12 +147,7 @@ export function AgentConnectionGuide() {
   const scopedUrl = status?.walletScopedResearch.enabled
     ? status.walletScopedResearch.endpoint
     : null;
-  const publicCodex = publicUrl
-    ? `codex mcp add prigenfi-public --url ${publicUrl}`
-    : "";
-  const ownerCodex = scopedUrl
-    ? `codex mcp add prigenfi-profile --url ${scopedUrl} --bearer-token-env-var PRIGENFI_MCP_TOKEN`
-    : "";
+  const oauth = Boolean(status?.walletScopedResearch.oauth?.enabled);
   return (
     <div className="agent-connect-guide">
       <section
@@ -147,34 +179,46 @@ export function AgentConnectionGuide() {
       </section>
 
       <section
+        className="agent-connect-section agent-client-picker"
+        aria-labelledby="client-picker-heading"
+      >
+        <h2 id="client-picker-heading">Which agent do you use?</h2>
+        <p>
+          PrigenFi speaks the open Model Context Protocol (MCP), so any client
+          that can add a remote MCP server by URL works. Pick yours for exact
+          steps.
+        </p>
+        <fieldset className="agent-client-grid">
+          <legend className="sr-only">MCP client</legend>
+          {MCP_CLIENTS.map((client) => (
+            <label key={client.id} className="agent-client-option">
+              <input
+                type="radio"
+                name="mcp-client"
+                value={client.id}
+                aria-label={`${client.name} (${client.kind})`}
+                checked={host === client.id}
+                onChange={() => setHost(client.id)}
+              />
+              <strong>{client.name}</strong>
+              <span>{client.kind}</span>
+            </label>
+          ))}
+        </fieldset>
+      </section>
+
+      <section
         className="agent-connect-section agent-hosted-section"
         aria-labelledby="hosted-research-heading"
       >
         <p className="ws-kicker">
           <PlugZap size={15} /> Hosted MCP · no install
         </p>
-        <h2 id="hosted-research-heading">One endpoint. Your own agent.</h2>
+        <h2 id="hosted-research-heading">Public research</h2>
         <p>
-          Use PrigenFi with an existing MCP-compatible host, without installing
-          Node or cloning the PrigenFi source. Public research can read live,
-          sourced crypto market observations; it cannot trade or access wallets.
+          Anyone can use public research without an account. It reads live,
+          sourced market observations and cannot trade or see wallets.
         </p>
-        <fieldset className="agent-host-switch" aria-label="Choose an MCP host">
-          {(["codex", "claude", "other"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={host === item}
-              onClick={() => setHost(item)}
-            >
-              {item === "codex"
-                ? "Codex"
-                : item === "claude"
-                  ? "Claude"
-                  : "Other MCP hosts"}
-            </button>
-          ))}
-        </fieldset>
         <div className="agent-live-status" role="status" aria-live="polite">
           <span
             className={
@@ -185,52 +229,27 @@ export function AgentConnectionGuide() {
             {!loaded
               ? "Checking this deployment's MCP configuration…"
               : publicUrl
-                ? "Public research endpoint configured for this deployment"
-                : "Public hosted research is not enabled on this deployment yet"}
+                ? "On for this site"
+                : "Not switched on for this site"}
           </span>
         </div>
         {publicUrl ? (
           <>
             <p className="agent-connect-inline-label">MCP server URL</p>
             <Command code={publicUrl} label="Copy public research MCP URL" />
-            {host === "codex" ? (
-              <>
-                <p>
-                  Run this in your terminal to register the public research
-                  server with Codex:
-                </p>
-                <Command
-                  code={publicCodex}
-                  label="Copy Codex remote MCP command"
-                />
-                <p>
-                  Open Codex and verify with{" "}
-                  <code>codex mcp get prigenfi-public</code> or{" "}
-                  <code>/mcp</code>.
-                </p>
-              </>
-            ) : host === "claude" ? (
-              <p>
-                In Claude, open{" "}
-                <strong>Customize → Connectors → Add custom connector</strong>,
-                paste the URL above and choose <strong>No sign in</strong> for
-                public research. Check that the connector exposes only read-only
-                tools.
-              </p>
-            ) : (
-              <p>
-                Add the URL as a <strong>Streamable HTTP MCP</strong> server in
-                your client's remote-connector settings. No API key is needed
-                for this public research service.
-              </p>
-            )}
+            <ClientSetup
+              client={host}
+              access="public"
+              url={publicUrl}
+              oauth={false}
+            />
           </>
         ) : (
           <p className="agent-connect-unavailable">
-            The public endpoint is deliberately disabled until the PrigenFi
-            operator provisions database-backed quotas and enables it. There is
-            no fake connection button or unauthenticated trading fallback. The
-            research tools on the website remain available independently.
+            Public research over MCP is not switched on for this site yet, so
+            there is no address to add. The research tools on this website still
+            work. When the operator turns it on, the address and the steps for
+            your agent appear here.
           </p>
         )}
       </section>
@@ -242,9 +261,7 @@ export function AgentConnectionGuide() {
         <p className="ws-kicker">
           <ShieldCheck size={15} /> Wallet-scoped research
         </p>
-        <h2 id="owner-profile-heading">
-          Private research profile. No private balance access.
-        </h2>
+        <h2 id="owner-profile-heading">Your research profile</h2>
         <p>
           To restrict your agent's research networks and market categories, sign
           in with your wallet on My agents, create a research profile, and issue
@@ -260,9 +277,7 @@ export function AgentConnectionGuide() {
               scopedUrl ? "agent-status-dot is-active" : "agent-status-dot"
             }
           />
-          {scopedUrl
-            ? "Wallet-scoped MCP is configured for this deployment"
-            : "Wallet-scoped hosted MCP is not enabled here"}
+          {scopedUrl ? "On for this site" : "Not switched on for this site"}
         </div>
         {scopedUrl ? (
           <>
@@ -270,50 +285,18 @@ export function AgentConnectionGuide() {
               Owner-scoped MCP server URL
             </p>
             <Command code={scopedUrl} label="Copy owner-scoped MCP URL" />
-            {status?.walletScopedResearch.oauth?.enabled ? (
-              <p>
-                Hosts that support MCP sign-in (OAuth) need only this URL. The
-                host opens a PrigenFi page where you sign in with your wallet,
-                choose one research profile and approve. That grants research
-                access only, never a signature or spending permission, and
-                revoking the profile or its access keys ends it at once.
-                Otherwise, use a one-time access key:
-              </p>
-            ) : null}
-            {host === "codex" ? (
-              <>
-                <p>
-                  After creating a key, store it in your host's secure
-                  environment as <code>PRIGENFI_MCP_TOKEN</code>. Never paste
-                  the token directly into this command:
-                </p>
-                <Command
-                  code={ownerCodex}
-                  label="Copy owner-scoped Codex MCP command"
-                />
-              </>
-            ) : host === "claude" ? (
-              <p>
-                For a custom Claude remote connector, set the URL above and add{" "}
-                <code>Authorization: Bearer &lt;your-issued-key&gt;</code>{" "}
-                through its trusted <strong>Request headers</strong>{" "}
-                configuration. Do not put the token in the URL or a chat
-                message.
-              </p>
-            ) : (
-              <p>
-                Supply the owner-issued key as an{" "}
-                <code>Authorization: Bearer …</code> HTTP header from your
-                host's secrets configuration. Never embed it in source code,
-                prompts, URLs or logs.
-              </p>
-            )}
+            <ClientSetup
+              client={host}
+              access="owner"
+              url={scopedUrl}
+              oauth={oauth}
+            />
           </>
         ) : (
           <p className="agent-connect-unavailable">
-            This is an optional owner-authenticated feature. Profile creation
-            needs a configured account service; key issuance remains disabled
-            until the hosted MCP operator explicitly enables it.
+            Profile-scoped MCP is not switched on for this site yet. You can
+            still create research profiles on My agents; access keys and sign-in
+            for agents appear once the operator turns it on.
           </p>
         )}
       </section>
@@ -353,9 +336,10 @@ export function AgentConnectionGuide() {
           ))}
         </div>
         <p>
-          In Codex, add the downloaded file to{" "}
-          <code>~/.agents/skills/&lt;skill-name&gt;/SKILL.md</code>; in other
-          hosts use their documented skill directory or URL-based skill loader.
+          Put the file in your client&apos;s skills folder, for example{" "}
+          <code>~/.claude/skills/&lt;skill-name&gt;/SKILL.md</code> for Claude
+          Code or <code>~/.agents/skills/&lt;skill-name&gt;/SKILL.md</code> for
+          Codex. Clients without skills can read the file as plain instructions.
           Review every skill's instructions before using it.{" "}
           <a href="/skills/index.json" className="ws-text-link">
             View the skill catalog <ArrowUpRight size={15} />
