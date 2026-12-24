@@ -90,6 +90,18 @@ Confidential vaults are the first **publicly documented, SDK-supported confident
   - `tests/confidential-vaults-local.test.ts`: live Anvil test against deployed read stubs in `contracts/test/helpers/ConfidentialVaultFixtures.sol`, which are not Zama code.
   - Mutation checks: removing the batcher-vault identity check, or reporting a missing `closed()` as false, each fail the suite.
 
+## Realized yield (read-only)
+
+The registry's vaults wrap public ERC-4626 vaults (Morpho VaultV2), so their share price is public even though deposit amounts are not. `measureRealizedYield()` in `packages/shared/src/vault-realized-yield.ts` reads `decimals()`, `asset()` and `convertToAssets(one share)` at two blocks, plus both block timestamps.
+
+- **What is measured:** the realized share-price change between the two blocks, in basis points, and the same figure scaled linearly to 365 days (simple, not compounded). Both are rounded to 0.01 bps, halves away from zero. Share prices are integer strings in the asset's base units.
+- **Backward-looking:** it says what happened over that period. It is not a forecast, a quoted rate or a depositor's own return (batch settlement time and entry price differ).
+- **Unavailable, never a number:** failed, timed-out or non-archive RPC; a period under 24 hours; a zero share price; a reversed block range; a contract that does not answer the ERC-4626 reads; `asset()` or `decimals()` differing between the blocks.
+- **Sepolia:** these vaults hold mock assets. A Sepolia figure says nothing about mainnet yield, and every Sepolia result carries that caveat.
+- **Not in the UI:** no page, API route or MCP tool shows it yet. Nothing is stored.
+
+`pnpm measure:yield -- --vault <id> --days 7` runs it against `SEPOLIA_RPC_URL` (read-only; prints "skipped" when unset).
+
 ## Next
 
 1. You run `pnpm verify:vaults` on Sepolia (CLI prompt 9).

@@ -28,6 +28,7 @@
     "verify:swap": "tsx scripts/verify-confidential-swap.ts",
     "verify:swap:quorum": "tsx scripts/audit-confidential-venue.ts",
     "verify:vaults": "tsx scripts/verify-confidential-vaults.ts",
+    "measure:yield": "tsx --env-file-if-exists=apps/web/.env.local scripts/measure-vault-yield.ts",
     "assess:account": "tsx scripts/assess-smart-account.ts",
     "env:check": "tsx scripts/env-check.ts",
     "mcp:dev": "pnpm --filter @prigenfi/mcp-server start:dev",
