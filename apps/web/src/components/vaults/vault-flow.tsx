@@ -10,7 +10,7 @@ import {
   useRedeem,
 } from "@zama-fhe/react-sdk/vaults";
 import type { Vault, VaultGroup } from "@zama-fhe/sdk/vaults";
-import { usePublicClient } from "wagmi";
+import { useConfig, usePublicClient } from "wagmi";
 import { erc20Abi, parseAbi, type Address, type Hex } from "viem";
 import { confidentialAssets, exactUnits } from "@prigenfi/shared";
 import {
@@ -29,6 +29,7 @@ import {
   vaultPromptPlan,
 } from "@/lib/vault-batch-refs";
 import { describeVaultError } from "./vault-errors";
+import { assertWalletOnSepolia, WRONG_CHAIN_MESSAGE } from "@/lib/wallet-chain";
 
 const SEPOLIA = 11155111;
 const MAX_GROUP = 4;
@@ -149,6 +150,7 @@ function VaultFlowInner({
   initialVaultId?: string;
 }) {
   const publicClient = usePublicClient({ chainId: SEPOLIA });
+  const wagmiConfig = useConfig();
   const stored = useStoredRefs(address);
   const [side, setSide] = useState<"deposit" | "redeem">("deposit");
   const [mode, setMode] = useState<"single" | "group">("single");
@@ -287,6 +289,13 @@ function VaultFlowInner({
     } catch {
       setStage("failed");
       setMessage("Live vault check failed. Nothing was signed.");
+      return;
+    }
+    try {
+      await assertWalletOnSepolia(wagmiConfig);
+    } catch {
+      setStage("failed");
+      setMessage(WRONG_CHAIN_MESSAGE);
       return;
     }
     setStage("signing");
@@ -584,6 +593,7 @@ function BatchRow({
   const batch = useBatch(ref, { account: address });
   const claim = useClaim();
   const quit = useQuit();
+  const wagmiConfig = useConfig();
   const [note, setNote] = useState("");
   const [claimHash, setClaimHash] = useState<Hex | null>(null);
   const name =
@@ -593,6 +603,12 @@ function BatchRow({
 
   async function doClaim() {
     setNote("");
+    try {
+      await assertWalletOnSepolia(wagmiConfig);
+    } catch {
+      setNote(WRONG_CHAIN_MESSAGE);
+      return;
+    }
     try {
       const result = await claim.mutateAsync({ ...ref, account: address });
       setClaimHash(result.txHash);
@@ -607,6 +623,12 @@ function BatchRow({
   }
   async function doQuit() {
     setNote("");
+    try {
+      await assertWalletOnSepolia(wagmiConfig);
+    } catch {
+      setNote(WRONG_CHAIN_MESSAGE);
+      return;
+    }
     try {
       await quit.mutateAsync(ref);
       setNote(

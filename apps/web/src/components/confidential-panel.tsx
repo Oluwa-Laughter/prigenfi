@@ -11,7 +11,13 @@ import {
   usePendingUnshield,
   useResumeUnshield,
 } from "@zama-fhe/react-sdk";
-import { usePublicClient, useReadContract, useWalletClient } from "wagmi";
+import {
+  useConfig,
+  usePublicClient,
+  useReadContract,
+  useWalletClient,
+} from "wagmi";
+import { assertWalletOnSepolia } from "@/lib/wallet-chain";
 import {
   erc20Abi,
   formatUnits,
@@ -120,6 +126,7 @@ function TokenTools({
 }) {
   const client = usePublicClient();
   const { data: wallet } = useWalletClient();
+  const wagmiConfig = useConfig();
   const permit = useHasPermit({ contractAddresses: [asset.address] });
   const grant = useGrantPermit();
   const [consent, setConsent] = useState(false);
@@ -148,6 +155,8 @@ function TokenTools({
     setFailed(false);
     setReceipt(undefined);
     try {
+      // Every action below signs; the wallet must be on Sepolia right now.
+      await assertWalletOnSepolia(wagmiConfig);
       const hash = await fn();
       if (hash) {
         setReceipt(hash);
