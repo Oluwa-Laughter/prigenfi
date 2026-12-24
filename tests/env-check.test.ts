@@ -117,6 +117,22 @@ describe("operator environment check", () => {
     ).toBe("ok");
   });
 
+  it("keeps error reporting off unless an https URL is set", () => {
+    const check = (value: string | undefined) =>
+      assessOperatorEnvironment({
+        ...goodBackend,
+        PRIGENFI_ERROR_REPORT_URL: value,
+      }).find((c) => c.name === "PRIGENFI_ERROR_REPORT_URL");
+    expect(check(undefined)?.status).toBe("ok");
+    expect(check(undefined)?.detail).toMatch(/^Off/);
+    expect(check("https://errors.example/ingest")?.detail).toMatch(/^On/);
+    expect(check("http://errors.example")?.status).toBe("invalid");
+    expect(check("https://user:pass@errors.example")?.status).toBe("invalid");
+    expect(JSON.stringify(check("https://errors.example/x"))).not.toContain(
+      "errors.example",
+    );
+  });
+
   it("reports Sepolia readiness by name only", () => {
     const sepolia = (env: Record<string, string | undefined>, name: string) =>
       assessOperatorEnvironment(env).find(

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportError } from "../observability/log";
 import { AgentAccountsUnavailable, agentAccountsConfig } from "./config";
 
 const securityHeaders = {
@@ -16,6 +17,8 @@ export function apiError(error: unknown) {
   if (error instanceof AgentAccountsUnavailable)
     return reply({ error: "AGENT_ACCOUNTS_UNAVAILABLE" }, 503);
   // Never leak DB details, signatures, private strategy metadata or infrastructure URLs.
+  // The log and the optional error report carry an error code only.
+  void reportError("api.unexpected_error", error);
   return reply({ error: "REQUEST_UNAVAILABLE" }, 503);
 }
 export async function jsonBody(req: Request) {

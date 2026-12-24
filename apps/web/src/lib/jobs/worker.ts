@@ -26,7 +26,31 @@ export async function runWorkerTick(
   options: { deps?: JobDeps; maxJobs?: number; deadlineMs?: number } = {},
 ): Promise<TickReport> {
   const deps = options.deps ?? defaultJobDeps();
-  await fanOutWebhooks(deps.sql);
+  const source = id.startsWith("http:") ? "http" : "loop";
+  const beat = (ok: boolean, report?: TickReport) =>
+    deps.sql`
+      INSERT INTO prigenfi_worker_heartbeats
+        (source,last_tick_at,last_ok,last_succeeded,last_dead)
+      VALUES (${source},${deps.now()},${ok},${report?.succeeded ?? 0},${report?.dead ?? 0})
+      ON CONFLICT (source) DO UPDATE SET last_tick_at=EXCLUDED.last_tick_at,
+        last_ok=EXCLUDED.last_ok,last_succeeded=EXCLUDED.last_succeeded,
+        last_dead=EXCLUDED.last_dead`.catch(() => undefined);
+  try {
+    await fanOutWebhooks(deps.sql);
+    const report = await tick(deps, id, options);
+    await beat(true, report);
+    return report;
+  } catch (error) {
+    await beat(false);
+    throw error;
+  }
+}
+
+function tick(
+  deps: JobDeps,
+  id: string,
+  options: { maxJobs?: number; deadlineMs?: number },
+) {
   return runJobTick({
     sql: deps.sql,
     workerId: id,

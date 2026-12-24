@@ -7,6 +7,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { agentAccountsConfig } from "../apps/web/src/lib/agent-accounts/config";
 import { runWorkerTick, workerId } from "../apps/web/src/lib/jobs/worker";
+import { logEvent, reportError } from "../apps/web/src/lib/observability/log";
 
 agentAccountsConfig(); // fails closed without the operator configuration
 const once = process.argv.includes("--once");
@@ -20,14 +21,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 do {
   try {
     const report = await runWorkerTick(id);
-    process.stdout.write(
-      `${new Date().toISOString()} ${JSON.stringify(report)}\n`,
-    );
+    logEvent("info", "worker.tick", report);
   } catch (error) {
-    // Never print connection strings or exception details from drivers.
-    process.stderr.write(
-      `${new Date().toISOString()} tick failed: ${(error as { code?: string }).code ?? "WORKER_TICK_FAILED"}\n`,
-    );
+    // Never print connection strings or exception details from drivers:
+    // the log line and the optional report carry an error code only.
+    await reportError("worker.tick_failed", error);
     if (once) process.exit(1);
   }
   if (once) break;

@@ -184,6 +184,19 @@ export function assessOperatorEnvironment(
         : "Must be an https URL without a username or password in it.",
   );
 
+  // Optional error reporting: off unless an https endpoint is set.
+  const report = httpsUrl(env.PRIGENFI_ERROR_REPORT_URL);
+  add(
+    "observability",
+    "PRIGENFI_ERROR_REPORT_URL",
+    report === "invalid" ? "invalid" : "ok",
+    report === "missing"
+      ? "Off (default): errors are logged as codes only."
+      : report === "ok"
+        ? "On: error codes (never messages, addresses or amounts) are sent to this https endpoint."
+        : "Must be an https URL without a username or password in it.",
+  );
+
   // Hosted MCP surfaces: off unless deliberately enabled on HTTPS.
   for (const name of [
     "PRIGENFI_MCP_HTTP_ENABLED",
