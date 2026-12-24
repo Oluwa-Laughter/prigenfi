@@ -3,7 +3,7 @@
 Researched 2026-12-05. The zama.org, docs.zama.org and app.zama.org websites were not reachable from the cloud session, so every fact below comes from Zama's public GitHub source, which was reachable:
 
 - `zama-ai/sdk` at commit `19873b2` (2026-12-04), `@zama-fhe/sdk` 3.9.2: `packages/sdk/src/vaults/*` and `docs/gitbook/src/guides/vaults/*`.
-- `zama-ai/protocol-registry`, `testnet.json` SHA-256 `68be316c…93b5`. This file is byte-identical to PrigenFi's pinned `infra/zama-registry/testnet.json` (source commit `9328399`).
+- `zama-ai/protocol-registry`, `testnet.json` SHA-256 `68be316c…93b5`. This file is byte-identical to PrigenFi's pinned `infra/zama-registry/testnet.json` (public commit `944485d168957ae5857e675281eec0329c7fb9ff`, a sync from Zama's internal source commit `9328399`; the latter does not resolve in the public repository).
 - Public announcements, found by web search and not read in full: Zama's posts on Yield.xyz integration and the Plume/NUVA/Yuzu vaults, the Zama App post, the September 2026 expansion (16 curated vaults plus a confidential swap protocol), and the June 2026 Morpho × Steakhouse launch.
 
 **Status (updated 2026-12-07):** live read-only checks pass on Sepolia, and a full deposit → settlement → claim → redeem → claim round trip has run from the owner's test wallet. See "Sepolia lifecycle" below. _Original 2026-12-05 status: researched and verified against the registry only; no on-chain check or deposit yet._

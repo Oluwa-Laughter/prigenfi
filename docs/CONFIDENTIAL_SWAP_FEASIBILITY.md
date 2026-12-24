@@ -8,7 +8,7 @@ Zama describes an on-chain blind RFQ auction for confidential-token pairs at [Co
 
 ## Verified technical status — November 8, 2026
 
-The official Zama **testnet.json** snapshot and **manifest.json** were pinned byte-for-byte from `zama-ai/protocol-registry`. Their SHA-256 matched. The testnet registry source commit is `93283992cc39442fa9019c1474ef69331429e71a`, and the full JSON checksum is `68be316c990789ebcf33276392e8780d5ce6e04a31c8f7f7b9fbefceb58d93b5`. The exact contract entry identifies chain ID 11155111 and deployment block 11687343. Evidence is under `infra/zama-registry/`.
+The official Zama **testnet.json** snapshot and **manifest.json** were pinned byte-for-byte from `zama-ai/protocol-registry`. Their SHA-256 matched. The testnet registry was published in public commit `944485d168957ae5857e675281eec0329c7fb9ff`, a sync from Zama's internal source commit `93283992cc39442fa9019c1474ef69331429e71a` (which does not resolve in the public repository), and the full JSON checksum is `68be316c990789ebcf33276392e8780d5ce6e04a31c8f7f7b9fbefceb58d93b5`. The exact contract entry identifies chain ID 11155111 and deployment block 11687343. Evidence is under `infra/zama-registry/`.
 
 A read-only Sepolia JSON-RPC observation at block **12091125** confirmed:
 

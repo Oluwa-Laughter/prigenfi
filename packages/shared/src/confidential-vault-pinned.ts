@@ -17,7 +17,13 @@ import {
  */
 export const PINNED_CONFIDENTIAL_VAULT_SOURCE = {
   repo: "zama-ai/protocol-registry",
+  /** Commit of Zama's internal source repo; it does not resolve publicly. */
   commit: manifest.git_source_commit,
+  /**
+   * The public commit that publishes it ("publish: sync from
+   * protocol-registry-internal@93283992cc39").
+   */
+  publicCommit: "944485d168957ae5857e675281eec0329c7fb9ff",
   testnetJsonSha256: manifest.files_sha256sum["testnet.json"],
 } as const;
 
