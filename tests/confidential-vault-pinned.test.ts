@@ -21,6 +21,7 @@ describe("bundled confidential vault catalog", () => {
     expect(PINNED_CONFIDENTIAL_VAULT_SOURCE).toEqual({
       repo: "zama-ai/protocol-registry",
       commit: manifest.git_source_commit,
+      publicCommit: "944485d168957ae5857e675281eec0329c7fb9ff",
       testnetJsonSha256: sha256,
     });
     expect(PINNED_CONFIDENTIAL_VAULT_CATALOG).toEqual(

@@ -9,9 +9,10 @@ import {
 import { isExecutionRevert } from "./erc7579-assessment";
 
 /**
- * Zama confidential ERC-4626 vaults (Sepolia), derived from the pinned,
- * hash-checked `infra/zama-registry/testnet.json` snapshot of
- * zama-ai/protocol-registry.
+ * Zama confidential ERC-4626 vaults, derived from the pinned, hash-checked
+ * `infra/zama-registry/` snapshot of zama-ai/protocol-registry. Sepolia
+ * (`testnet.json`) is the default; `mainnet.json` is reference-only (see
+ * confidential-vault-mainnet.ts).
  *
  * Mechanics (Zama SDK `@zama-fhe/sdk/vaults` docs): a confidential asset
  * (ERC-7984 wrapper, e.g. cUSDCMock) joins the open batch of a vault's
@@ -82,30 +83,41 @@ function vaultName(note: string | undefined, fallback: string): string {
 
 export function deriveConfidentialVaultCatalog(
   registry: ZamaRegistrySnapshot,
+  chain: {
+    key: string;
+    id: number;
+    /** mainnet.json puts a vault's underlying address in `underlying_token`. */
+    underlyingAddressInToken?: boolean;
+  } = {
+    key: CONFIDENTIAL_VAULT_CHAIN_KEY,
+    id: CONFIDENTIAL_VAULT_CHAIN_ID,
+  },
 ): ConfidentialVaultCatalog {
   if (registry.schema_version !== 1)
     throw new Error("REGISTRY_SCHEMA_UNSUPPORTED");
-  const sepolia = Object.entries(registry.contracts).filter(
-    ([, entry]) => entry.chain === CONFIDENTIAL_VAULT_CHAIN_KEY,
+  const entries = Object.entries(registry.contracts).filter(
+    ([, entry]) => entry.chain === chain.key,
   );
-  const byKey = new Map(sepolia);
-  const routerEntry = sepolia.find(
+  const byKey = new Map(entries);
+  const routerEntry = entries.find(
     ([, entry]) => entry.type === "vault_batcher_router",
   );
   const router = addr(routerEntry?.[1].address);
   if (!router) throw new Error("VAULT_ROUTER_MISSING");
 
-  const wrappers = sepolia.filter(
+  const wrappers = entries.filter(
     ([, entry]) => entry.type === "confidential_wrapper",
   );
   const vaults: ConfidentialVaultCatalogEntry[] = [];
   const unlinked: { key: string; reason: string }[] = [];
 
-  for (const [key, entry] of sepolia) {
+  for (const [key, entry] of entries) {
     if (entry.type !== "erc4626_vault") continue;
     const prefix = key.replace(/_VAULT$/, "");
     const vault = addr(entry.address);
-    const underlyingAddress = addr(entry.underlying_token_address);
+    const underlyingAddress =
+      addr(entry.underlying_token_address) ??
+      (chain.underlyingAddressInToken ? addr(entry.underlying_token) : null);
     if (!vault || !underlyingAddress) {
       unlinked.push({ key, reason: "VAULT_OR_UNDERLYING_ADDRESS_MISSING" });
       continue;
@@ -119,7 +131,7 @@ export function deriveConfidentialVaultCatalog(
         addr(wrapper.underlying_token_address) === underlyingAddress,
     );
     const batchers = (direction: "DEPOSIT" | "REDEEM") =>
-      sepolia
+      entries
         .filter(
           ([batcherKey, batcher]) =>
             batcher.type === "vault_batcher" &&
@@ -157,7 +169,7 @@ export function deriveConfidentialVaultCatalog(
       [...byKey].find(
         ([, candidate]) => addr(candidate.address) === underlyingAddress,
       )?.[0] ??
-      entry.underlying_token ??
+      (addr(entry.underlying_token) ? undefined : entry.underlying_token) ??
       "UNKNOWN";
     vaults.push({
       id: prefix.toLowerCase(),
@@ -186,7 +198,7 @@ export function deriveConfidentialVaultCatalog(
     });
   }
   vaults.sort((a, b) => a.id.localeCompare(b.id));
-  return { chainId: CONFIDENTIAL_VAULT_CHAIN_ID, router, vaults, unlinked };
+  return { chainId: chain.id, router, vaults, unlinked };
 }
 
 /** Minimal read ABI, taken from Zama SDK `vault-batcher.abi.ts` and ERC-4626. */
@@ -600,6 +612,8 @@ export function sdkVaultFromCatalog(
   entry: ConfidentialVaultCatalogEntry,
   chainId: number = CONFIDENTIAL_VAULT_CHAIN_ID,
 ): SdkVaultShape {
+  // Reference-only entries (mainnet) must never reach a signing client.
+  if ("referenceOnly" in entry) throw new Error(`REFERENCE_ONLY ${entry.id}`);
   const active = (list: ConfidentialVaultBatcher[]) =>
     list.filter((b) => !b.retired).map((b) => b.address);
   const deposit = active(entry.depositBatchers);
