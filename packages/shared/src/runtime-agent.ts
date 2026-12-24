@@ -76,6 +76,7 @@ export type RuntimeVaultResult =
   | "selected"
   | "eligible"
   | "vault-unavailable"
+  | "vault-unreadable"
   | "deposits-closed"
   | "price-unavailable"
   | "off-peg"
@@ -168,6 +169,8 @@ export function planRuntimeProposal(input: {
           return "recently-rejected";
         if (limits.includes("MANDATE_TOO_FREQUENT")) return "too-soon";
         if (limits.length) return "not-allowed";
+        // A failed read is retried next run; a mismatch is a real warning.
+        if (status.status === "unavailable") return "vault-unreadable";
         if (status.status !== "consistent") return "vault-unavailable";
         if (!status.acceptsDeposits) return "deposits-closed";
         if (!peg) return "price-unavailable";

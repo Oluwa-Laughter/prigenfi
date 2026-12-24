@@ -20,6 +20,9 @@ function origin(value: string | undefined, fallback: string): string | null {
  * not restrict). Inline scripts are needed by Next.js hydration without
  * nonces; eval is allowed only in `next dev`.
  */
+export const ZAMA_TESTNET_KEY_ORIGIN =
+  "https://zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com";
+
 export function contentSecurityPolicy(
   env: Record<string, string | undefined> = process.env,
 ) {
@@ -27,6 +30,10 @@ export function contentSecurityPolicy(
   const connect = [
     "'self'",
     "https://relayer.testnet.zama.org",
+    // Zama's public testnet bucket: the relayer's /v2/keyurl points the SDK
+    // here for the FHE public key and CRS that in-browser encryption needs
+    // (observed 2026-12-23). Re-check if Zama moves its key material.
+    ZAMA_TESTNET_KEY_ORIGIN,
     origin(
       env.NEXT_PUBLIC_SEPOLIA_RPC_URL,
       "https://ethereum-sepolia-rpc.publicnode.com",

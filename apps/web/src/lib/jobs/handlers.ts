@@ -151,6 +151,9 @@ async function proposalSweep(deps: JobDeps) {
     FROM prigenfi_strategy_proposals p
     WHERE p.status IN ('pending','approved') AND p.expires_at>now()
       AND p.expires_at<=now()+make_interval(secs=>${EXPIRING_WINDOW_SECONDS})
+      -- Short-lived proposals (the PrigenFi agent's last 24 h) would count as
+      -- "expiring" from birth; warn only once half the lifetime has passed.
+      AND p.expires_at-now() <= (p.expires_at-p.created_at)/2
       AND NOT EXISTS (SELECT 1 FROM prigenfi_notifications n
         WHERE n.owner_address=p.owner_address AND n.chain_id=p.account_chain_id
           AND n.dedupe_key='approval-expiring:'||p.id::text||':'||p.status)

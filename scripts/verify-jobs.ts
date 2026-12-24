@@ -930,6 +930,30 @@ const allText = JSON.stringify(
 );
 assert.ok(!/"(amount|amounts|value|calldata|data)"\s*:/.test(allText));
 
+// Approved 1 h ago and open 23 h more (like the PrigenFi agent's 24 h
+// proposals): inside the 24 h window, but less than half its lifetime has
+// passed, so no "expiring" warning yet.
+const youngApproval = await seedProposal(B, agentB, {
+  status: "approved",
+  expiresInSeconds: 23 * 3600,
+  vaultId: "wintermute_usdc_prime",
+});
+const expiringBefore = await ownNotes("approval-expiring");
+assert.match(await run["proposal-sweep"](fakeJob("proposal-sweep")), RESULT);
+assert.equal(
+  await ownNotes("approval-expiring"),
+  expiringBefore,
+  "a 24 h proposal is not 'expiring' one hour in",
+);
+assert.equal(
+  (
+    await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM prigenfi_notifications
+      WHERE dedupe_key LIKE ${"approval-expiring:" + youngApproval + ":%"}`
+  )[0].n,
+  0,
+);
+
 await sql.end();
 process.stdout.write(
   "PASS: durable jobs (idempotent enqueue, three concurrent workers with SKIP LOCKED, exponential backoff, dead-letter, lease expiry and lost-lease refusal), proposal expiry sweep with audit rows, research freshness, evidence reconciliation (confirmations, finalized tag, reorg, batch finalized, keeper late), vault pause transitions, notification center and activity feed with two-owner isolation, HMAC webhooks shown-once secret with retries and dead-letter, cron trigger auth. No amounts stored or sent.\n",

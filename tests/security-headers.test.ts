@@ -19,6 +19,8 @@ describe("content security policy", () => {
     expect(csp["connect-src"]).toEqual([
       "'self'",
       "https://relayer.testnet.zama.org",
+      // FHE public key and CRS for in-browser encryption (relayer /v2/keyurl).
+      "https://zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com",
       "https://ethereum-sepolia-rpc.publicnode.com",
       "http://127.0.0.1:8545",
     ]);

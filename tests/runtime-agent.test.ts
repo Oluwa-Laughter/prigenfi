@@ -126,6 +126,13 @@ describe("PrigenFi agent plan", () => {
         live: liveWith({ [first.id]: { status: "inconsistent" } }),
       },
     ],
+    [
+      "vault-unreadable",
+      "a failed Sepolia read",
+      {
+        live: liveWith({ [first.id]: { status: "unavailable" } }),
+      },
+    ],
     ["price-unavailable", "no price", { pegs: {} as never }],
     [
       "off-peg",

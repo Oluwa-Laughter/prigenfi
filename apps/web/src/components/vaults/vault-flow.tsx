@@ -28,6 +28,7 @@ import {
   type StoredBatchRef,
   vaultPromptPlan,
 } from "@/lib/vault-batch-refs";
+import { describeVaultError } from "./vault-errors";
 
 const SEPOLIA = 11155111;
 const MAX_GROUP = 4;
@@ -55,6 +56,30 @@ const EVIDENCE_TEXT: Record<string, string> = {
 
 function newKey() {
   return crypto.randomUUID();
+}
+
+/** A public Sepolia transaction, shortened, with its full hash to copy. */
+function TxLink({ label, hash }: { label: string; hash: Hex }) {
+  return (
+    <p className="vault-tx">
+      {label}{" "}
+      <a
+        href={`https://sepolia.etherscan.io/tx/${hash}`}
+        target="_blank"
+        rel="noreferrer"
+        title={hash}
+      >
+        {hash.slice(0, 10)}…{hash.slice(-6)}
+      </a>{" "}
+      <button
+        type="button"
+        className="agent-account-secondary"
+        onClick={() => void navigator.clipboard?.writeText(hash)}
+      >
+        Copy hash
+      </button>
+    </p>
+  );
 }
 
 /**
@@ -304,12 +329,8 @@ function VaultFlowInner({
       );
     } catch (e) {
       setStage("failed");
-      const name = e instanceof Error ? e.name : "";
-      setMessage(
-        name === "VaultJoinUnconfirmedError"
-          ? "The transaction was mined but its receipt did not confirm the join. Check it in a block explorer before trying again."
-          : "Not completed. Your wallet, the relayer or the vault refused the request.",
-      );
+      const reason = describeVaultError(e);
+      setMessage(`${reason.message} (code: ${reason.code})`);
     }
   }
 
@@ -564,6 +585,7 @@ function BatchRow({
   const claim = useClaim();
   const quit = useQuit();
   const [note, setNote] = useState("");
+  const [claimHash, setClaimHash] = useState<Hex | null>(null);
   const name =
     catalog.vaults.find((v) => v.id === stored.vaultId)?.name ?? stored.vaultId;
   const state = batch.data?.state;
@@ -573,6 +595,7 @@ function BatchRow({
     setNote("");
     try {
       const result = await claim.mutateAsync({ ...ref, account: address });
+      setClaimHash(result.txHash);
       let linked = "";
       if (stored.proposalId && stored.side === "deposit")
         linked =
@@ -654,6 +677,17 @@ function BatchRow({
         )}
       </div>
       {note && <p role="status">{note}</p>}
+      {stored.txHash && (
+        <TxLink
+          label={
+            stored.side === "deposit"
+              ? "Join transaction"
+              : "Redeem transaction"
+          }
+          hash={stored.txHash}
+        />
+      )}
+      {claimHash && <TxLink label="Claim transaction" hash={claimHash} />}
     </li>
   );
 }

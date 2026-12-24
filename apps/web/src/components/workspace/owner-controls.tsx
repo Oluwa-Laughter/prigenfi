@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bot, CirclePause, CirclePlay, SlidersHorizontal } from "lucide-react";
 import type { MandateRules } from "@prigenfi/shared/owner-mandate";
 import type { RuntimeVaultResult } from "@prigenfi/shared/runtime-agent";
+import { SignInPrompt } from "./sign-in-prompt";
 import { useOwnerJson } from "./use-owner-json";
 
 type Controls = {
@@ -45,7 +46,8 @@ const OUTCOME: Record<string, string> = {
 const VAULT_RESULT: Record<RuntimeVaultResult, string> = {
   selected: "Suggested to you",
   eligible: "Passed every check; another vault came first",
-  "vault-unavailable": "Its contracts could not be confirmed",
+  "vault-unavailable": "Its contracts do not match Zama's registry",
+  "vault-unreadable": "Sepolia could not be read this time; it will retry",
   "deposits-closed": "Deposits are closed",
   "price-unavailable": "No reliable price check for its asset",
   "off-peg": "Its asset is trading away from the dollar",
@@ -102,18 +104,18 @@ export function OwnerControls() {
         data-owner-controls={phase}
         aria-label="Agent controls"
       >
-        <p className="activity-empty">
-          {phase === "loading" ? (
-            "Loading your agent controls…"
-          ) : phase === "unavailable" ? (
-            "Agent controls are unavailable right now. Nothing has changed."
-          ) : (
-            <>
-              Sign in with your wallet to pause your agents or set their limits.{" "}
-              <Link href="/agents">Open wallet sign-in</Link>
-            </>
-          )}
-        </p>
+        {phase === "connect" || phase === "sign-in" ? (
+          <SignInPrompt
+            phase={phase}
+            what="pause your agents and set their limits"
+          />
+        ) : (
+          <p className="activity-empty">
+            {phase === "loading"
+              ? "Loading your agent controls…"
+              : "Agent controls are unavailable right now. Nothing has changed."}
+          </p>
+        )}
       </section>
     );
 
@@ -199,7 +201,7 @@ export function OwnerControls() {
           </button>
         )}
       </article>
-      <article data-mandate={data.mandateStatus}>
+      <article id="agent-mandate" data-mandate={data.mandateStatus}>
         <h2>
           <SlidersHorizontal size={20} aria-hidden="true" /> Your agent mandate
         </h2>
@@ -318,7 +320,7 @@ export function OwnerControls() {
           </>
         )}
       </article>
-      <article data-agent={data.runtime ? "on" : "off"}>
+      <article id="prigenfi-agent" data-agent={data.runtime ? "on" : "off"}>
         <h2>
           <Bot size={20} aria-hidden="true" /> PrigenFi agent
         </h2>
