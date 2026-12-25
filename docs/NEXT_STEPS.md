@@ -4,11 +4,14 @@
 
 - **Phase 1 (local setup): done.** Sepolia sign-in configured by the owner.
 - **Phase 2 (first live agent run): done.** See `BUILD_STATUS.md` (December 23–24). Key and OAuth revocation on pause still needs one live run with a real key or grant.
-- **Phase 3 (first in-app deposit): partial, paused by the owner.** Join, auto-linked evidence, final reconciliation and the `batch-finalized` notification are proven. **Owner, when ready:** sign in on My agents, link claim `0x07c047913e035d285193820fa49a130288af46d08383d49c5e29fe72d4d5f0c4` (step Claim) from the proposal inbox if the proposal is still approved, then redeem through `/vaults` and follow the redeem batch to its claim.
+- **Phase 3 (first in-app deposit): partial, paused by the owner.** Join, auto-linked evidence, final reconciliation and the `batch-finalized` notification are proven. **Owner, when ready:** sign in on My agents, the claim `0x07c047913e035d285193820fa49a130288af46d08383d49c5e29fe72d4d5f0c4` can no longer be linked: the proposal expired at 2026-12-24 10:46 UTC (expiry sweep, verified live). The claim itself is recorded in `BUILD_STATUS.md`. Redeem through `/vaults` and follow the redeem batch to its claim.
 - **Phase 4 (launch preparation): done except legal review.** Health and readiness, redacted logs, optional error reporting, migration 0014, draft legal pages, first-time path, `LAUNCH_CHECKLIST.md` and a local rehearsal are done. **Owner:** have a lawyer review the three draft legal pages.
 - **Market data and charts (2026-12-24): done.** v4 pool ids (migration 0015), chain-specific search for common symbols, price windows, market movement and price-history charts, and an agent activity chart. **Operators:** apply migration 0015 before deploying this version.
 - **Market data, next:** a second independent price source to cross-check DEX Screener and GeckoTerminal; widen the common-token list only with the same provider check; trade and P&L charts only once execution and accounting exist.
-- **Phases 5 and 6:** not started. Phase 5 needs the owner's explicit yes to each hosted resource.
+- **Phase 5:** not started. Needs the owner's explicit yes to each hosted resource.
+- **Phase 6 (mainnet preparation, documents and read-only code): done 2026-12-24/25.** Mainnet gate (`docs/MAINNET_GATE.md`, closed in this build), pinned and hash-checked mainnet vault list (`docs/MAINNET_VAULTS.md`, 16 vaults, reference only), read-only realized yield (`measure:yield`), auditor package (`docs/AUDIT_PACKAGE.md`) and owner-only actions (`docs/OWNER_ACTIONS.md`).
+- **Owner (mainnet, when ever wanted):** the gate's owner-only items: Zama commercial patent licence, a mainnet-only wallet, written approval; plus arranging the independent review and legal review it requires.
+- **Engineering, next:** re-pin the Zama registry to a newer upstream sync (2026-12-11 and 2026-12-22 exist) as a separate reviewed change; on-chain checks for the two Sepolia vaults whose underlying is only in `underlying_token`; show realized yield in `/vaults` once a measurement path over a stable archive RPC is proven.
 
 ## Post-quantum and licensing — December 23, 2026
 

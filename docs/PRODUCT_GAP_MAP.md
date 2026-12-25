@@ -86,22 +86,22 @@ Legend: **Built**: works and has tests or Sepolia evidence. **Partial**: exists 
 
 ## 6. Research data
 
-| Source                    | Status      | Gap                                                                                                                                                                                  |
-| ------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| DEX Screener (spot pairs) | Built       | Single source; no cross-source check.                                                                                                                                                |
-| Vault yield/APY/TVL       | **Missing** | Sepolia vaults hold mock assets, so their APY is meaningless. Mainnet needs a source (Morpho API or on-chain ERC-4626 rate history) with timestamps and attribution. Never invented. |
-| Lending/staking/perps     | **Missing** | No adapters, so those strategy kinds remain copy only.                                                                                                                               |
+| Source                    | Status      | Gap                                                                                                                                                                                                                        |
+| ------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DEX Screener (spot pairs) | Built       | Single source; no cross-source check.                                                                                                                                                                                      |
+| Vault yield/APY/TVL       | **Partial** | Since 2026-12-25: read-only realized share-price change between two blocks (`vault-realized-yield.ts`, `measure:yield`), "unavailable" otherwise; Sepolia figures are mock data. Not shown in the UI. No forecasts or TVL. |
+| Lending/staking/perps     | **Missing** | No adapters, so those strategy kinds remain copy only.                                                                                                                                                                     |
 
 ## 7. Launch readiness
 
-| Area                  | Status      | Gap                                                                                                                                                              |
-| --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosting               | Partial     | `vercel.json` exists; not deployed. Needs managed Postgres with TLS, server env, migrations 0001–0008, preview URL browser run.                                  |
-| Security              | Partial     | CSP and security headers added in Build 1. Missing: independent review of `contracts/src/accounts/*` and the web/auth/MCP surface; bug bounty.                   |
-| Key hygiene           | Built       | Key line removed and `pnpm env:check --all` runs in CI (Build 1). **Owner:** treat the Master B test key as exposed; use a fresh keystore-only wallet.           |
-| Mainnet configuration | **Missing** | Chain allowlist is 31337/11155111 only. Mainnet needs a pinned mainnet registry entry set, mainnet relayer config, separate approval, and a mainnet-only wallet. |
-| Swap venue            | Blocked     | Zama RFQ is invite-only with no published interface. No public fallback, ever.                                                                                   |
-| Ops                   | **Missing** | Incident runbook, on-call, status page, release process, staging environment.                                                                                    |
+| Area                  | Status      | Gap                                                                                                                                                                                                                                                     |
+| --------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosting               | Partial     | `vercel.json` exists; not deployed. Needs managed Postgres with TLS, server env, migrations 0001–0008, preview URL browser run.                                                                                                                         |
+| Security              | Partial     | CSP and security headers added in Build 1. Missing: independent review of `contracts/src/accounts/*` and the web/auth/MCP surface; bug bounty.                                                                                                          |
+| Key hygiene           | Built       | Key line removed and `pnpm env:check --all` runs in CI (Build 1). **Owner:** treat the Master B test key as exposed; use a fresh keystore-only wallet.                                                                                                  |
+| Mainnet configuration | **Partial** | Since 2026-12-25: closed mainnet gate (`mainnet-gate.ts`), pinned hash-checked mainnet vault list (reference only), wallet chain re-checked before every signature. Chain allowlist stays 31337/11155111. No mainnet relayer config, no mainnet writes. |
+| Swap venue            | Blocked     | Zama RFQ is invite-only with no published interface. No public fallback, ever.                                                                                                                                                                          |
+| Ops                   | **Missing** | Incident runbook, on-call, status page, release process, staging environment.                                                                                                                                                                           |
 
 ## Recommended build order
 
